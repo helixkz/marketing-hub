@@ -6,7 +6,7 @@
 //
 // teamPassword — общий пароль команды. Пустой — вход без пароля.
 window.HUB_CONFIG = {
-  supabaseUrl: 'https://tuwkvnwrhwcuxwvhnrtx.supabase.co/rest/v1/',
+  supabaseUrl: 'https://tuwkvnwrhwcuxwvhnrtx.supabase.co',
   supabaseKey: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InR1d2t2bndyaHdjdXh3dmhucnR4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTc1ODI2NTYsImV4cCI6MjExMzE1ODY1Nn0.QazL_dAjxA-5Iyuje1p4AZbVxtpoaAvB56dxMCtx-n4',
   teamPassword: 'Helix2027'
 };
