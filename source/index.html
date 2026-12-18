@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Маркетинг-хаб Helix</title>
+<link rel="icon" href="./img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="./config.js"></script>
+</head>
+<body>
+<div id="root"><p id="boot" style="font-family:system-ui;text-align:center;margin-top:80px;color:#667085">Загрузка…</p></div>
+<script>
+// Если за 6 секунд сайт не запустился — показываем подсказку вместо белого экрана
+setTimeout(function () {
+  var b = document.getElementById('boot');
+  if (!b) return;
+  b.innerHTML = '<b style="color:#101828;font-size:18px">Сайт не запустился</b><br><br>' +
+    'Если вы открыли его на GitHub Pages: в репозитории откройте Settings → Pages и выберите<br>' +
+    '<b>Source: Deploy from a branch</b>, ветка <b>main</b>, папка <b>/ (root)</b>. Через 1–2 минуты обновите страницу.<br><br>' +
+    'Убедитесь, что в корне репозитория лежит index.html из архива (а не папка с архивом внутри).';
+}, 6000);
+</script>
+<script type="module" src="/src/main.jsx"></script>
+</body>
+</html>
