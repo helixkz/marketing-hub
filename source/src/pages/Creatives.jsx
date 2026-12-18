@@ -1,7 +1,9 @@
+import { useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useData } from '../store';
 import { Tabs, CON_TABS } from '../tabs';
 import { EditBtn, EditModal, Empty, Ic, Pill, useEditor } from '../ui';
+import CreativeReport from './CreativeReport';
 
 const SCHEMA = [
   { key: 'name', label: 'Название креатива', req: true },
@@ -32,6 +34,7 @@ export default function Creatives() {
   const ed = useEditor('creatives');
   const fEd = useEditor('fails');
   const [sp, setSp] = useSearchParams();
+  useEffect(() => { if (sp.get('new')) { ed.open({ name: '', format: 'Статика', spend: '', conv: '', topic: '' }); setSp({}); } }, [sp]);
   const period = data.settings.find(s => s.id === 'creatives')?.period || '';
   const rows = data.creatives.filter(c => Number(c.conv) > 0).map(c => ({ ...c, cpa: Number(c.spend) / Number(c.conv) })).sort((a, b) => a.cpa - b.cpa);
   const noConv = data.creatives.filter(c => !(Number(c.conv) > 0));
@@ -60,12 +63,13 @@ export default function Creatives() {
   return (
     <main className="page">
       <div className="head"><h1>Контент</h1><Tabs items={CON_TABS} /></div>
+      <CreativeReport />
       <section className="card" style={{ padding: '26px 28px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, alignItems: 'flex-end' }}>
           <div><h2 style={{ fontSize: 28, fontWeight: 800 }}>Лучшие креативы</h2><p style={{ marginTop: 6, color: 'var(--sub)' }}>Рейтинг по цене переписки · {period} <button className="btn ghost sm" style={{ marginLeft: 6 }} onClick={() => { const p = prompt('Откуда данные и за какой период?', period); if (p !== null) save('settings', { id: 'creatives', period: p }); }}>✎</button></p></div>
           <button className="btn" onClick={() => ed.open({ name: '', format: 'Статика', spend: '', conv: '', topic: '' })}>+ Креатив</button>
         </div>
-        <div className="grid" style={{ marginTop: 20, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+        <div className="grid" style={{ marginTop: 20, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 }}>
           {kpis.map(k => <div key={k.l} style={{ background: 'var(--chip)', borderRadius: 18, padding: '16px 18px', display: 'flex', gap: 14, alignItems: 'center' }}><Ic name={k.icon} color={k.c} size={46} /><div><div style={{ fontSize: 26, fontWeight: 800, lineHeight: 1.1 }}>{k.v}</div><div className="small muted" style={{ fontWeight: 600 }}>{k.l}</div></div></div>)}
         </div>
       </section>
@@ -111,7 +115,7 @@ export default function Creatives() {
       {topics.length > 0 && (
         <section className="card pad">
           <h2 style={{ fontSize: 22, fontWeight: 800 }}>Какие темы дают дешёвые переписки</h2>
-          <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+          <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12 }}>
             {topics.map(t => (
               <div key={t.t} style={{ background: 'var(--chip)', borderRadius: 18, padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Ic name={t.icon} color={t.c} size={38} /><div><b>{t.t}</b><div className="small muted">{t.n} шт. · {t.conv} переписок</div></div></div>
@@ -131,7 +135,7 @@ export default function Creatives() {
             {MARKS.map(m => <span key={m.n} style={{ position: 'absolute', left: m.x + '%', top: m.y + '%', transform: 'translate(-50%,-50%)', width: 30, height: 30, borderRadius: '50%', background: '#101828', color: '#fff', fontWeight: 800, fontSize: 14, display: 'grid', placeItems: 'center', boxShadow: '0 0 0 3px #fff' }}>{m.n}</span>)}
           </div>
         </div>
-        <div className="grid" style={{ flex: '999 1 520px', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12, alignContent: 'start' }}>
+        <div className="grid" style={{ flex: '999 1 520px', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: 12, alignContent: 'start' }}>
           {RULES.map(r => (
             <div key={r.t} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}><span style={{ width: 28, height: 28, borderRadius: '50%', background: r.green ? '#079455' : 'var(--on)', color: r.green ? '#fff' : 'var(--onT)', fontWeight: 800, display: 'grid', placeItems: 'center', fontSize: 13 }}>{r.n}</span><Ic name={r.icon} color={r.c} size={34} /><b>{r.t}</b></div>
@@ -144,7 +148,7 @@ export default function Creatives() {
 
       <section style={{ background: '#FEE4E2', color: '#101828', borderRadius: 24, padding: 24 }}>
         <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}><Ic name="alert" color="#D92D20" size={44} /><h2 style={{ fontSize: 22, fontWeight: 800 }}>Что не сработало</h2><button className="btn sm" style={{ marginLeft: 'auto', background: '#fff', color: '#101828' }} onClick={() => fEd.open({ cost: '', t: '', d: '' })}>+ Добавить</button></div>
-        <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 12 }}>
+        <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 12 }}>
           {data.fails.map(f => (
             <button key={f.id} onClick={() => fEd.open(f)} style={{ background: '#fff', border: 0, borderRadius: 18, padding: 16, textAlign: 'left', cursor: 'pointer', color: '#101828' }}>
               <div style={{ fontSize: 26, fontWeight: 800 }}>{f.cost}</div><b style={{ display: 'block', marginTop: 4 }}>{f.t}</b><div style={{ fontSize: 13.5, color: '#475467', marginTop: 4 }}>{f.d}</div>

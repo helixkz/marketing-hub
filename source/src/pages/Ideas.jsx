@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useData } from '../store';
 import { EditModal, Empty, Ic, Pill } from '../ui';
 
@@ -9,18 +10,17 @@ const ST = {
 };
 const CAT = { 'Оффер': ['tag', '#12B76A'], 'Реклама': ['pin', '#2E90FA'], 'Контент': ['film', '#EE46BC'], 'Другое': ['bulb', '#F79009'] };
 const today = () => new Date().toLocaleDateString('ru-RU');
-const NAME = 'hub-my-name';
 
 function Card({ i }) {
-  const { save, remove } = useData();
+  const { save, remove, me, isAdmin } = useData();
   const [open, setOpen] = useState(false);
   const [rej, setRej] = useState(false);
   const [reason, setReason] = useState('');
   const [edit, setEdit] = useState(false);
   const s = ST[i.status] || ST.wait;
   const [icon, cc] = CAT[i.cat] || CAT['Другое'];
-  const me = localStorage.getItem(NAME) || '';
-  const decide = (status, why = '') => save('ideas', { ...i, status, reason: why, decidedBy: me, decidedAt: status === 'wait' ? '' : today() });
+  const decide = (status, why = '') => save('ideas', { ...i, status, reason: why, decidedBy: me.name, decidedAt: status === 'wait' ? '' : today() });
+  const canEdit = isAdmin || i.authorId === me.id || (!i.authorId && i.author === me.name);
   return (
     <article className="card" style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -52,13 +52,14 @@ function Card({ i }) {
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 14 }}>
         <button className="btn ghost" aria-expanded={open} onClick={() => setOpen(o => !o)}>{open ? 'Скрыть ▴' : 'Подробнее ▾'}</button>
-        <button className="btn ghost" onClick={() => setEdit(true)}>✎</button>
-        {i.status === 'wait' && !rej && <>
+        {canEdit && <button className="btn ghost" aria-label="Изменить идею" onClick={() => setEdit(true)}>✎</button>}
+        {i.status === 'wait' && !isAdmin && <span className="small muted" style={{ marginLeft: 'auto', fontWeight: 700 }}>Решение принимает директор по маркетингу</span>}
+        {i.status === 'wait' && isAdmin && !rej && <>
           <span className="small muted" style={{ marginLeft: 'auto', fontWeight: 700 }}>Решение:</span>
           <button className="btn green" onClick={() => decide('yes')}>Согласовать</button>
           <button className="btn danger-out" onClick={() => setRej(true)}>Отказать</button>
         </>}
-        {i.status !== 'wait' && <button className="btn ghost" style={{ marginLeft: 'auto', border: 0 }} onClick={() => decide('wait')}>Вернуть на рассмотрение</button>}
+        {i.status !== 'wait' && isAdmin && <button className="btn ghost" style={{ marginLeft: 'auto', border: 0 }} onClick={() => decide('wait')}>Вернуть на рассмотрение</button>}
       </div>
       {edit && <EditModal title="Идея" value={i} onClose={() => setEdit(false)} onSave={v => save('ideas', v)} onDelete={() => remove('ideas', i.id)}
         schema={[{ key: 'author', label: 'Автор', req: true, half: true }, { key: 'cat', label: 'Тема', type: 'select', options: Object.keys(CAT), half: true }, { key: 'title', label: 'Заголовок', req: true }, { key: 'desc', label: 'Подробное описание', type: 'textarea', rows: 7, req: true }]} />}
@@ -67,20 +68,21 @@ function Card({ i }) {
 }
 
 export default function Ideas() {
-  const { data, save } = useData();
+  const { data, save, me } = useData();
+  const [sp] = useSearchParams();
   const [flt, setFlt] = useState('all');
-  const [fm, setFm] = useState({ name: localStorage.getItem(NAME) || '', cat: 'Оффер', title: '', desc: '' });
+  const [fm, setFm] = useState({ cat: 'Оффер', title: '', desc: '' });
+  useEffect(() => { if (sp.get('new')) setTimeout(() => document.getElementById('f-title')?.focus(), 100); }, [sp]);
   const ideas = data.ideas;
   const cnt = k => ideas.filter(x => x.status === k).length;
   const F = [['all', 'Все идеи', ideas.length, 'bulb', '#475467'], ['wait', 'Ожидают решения', cnt('wait'), 'clock', '#F79009'], ['yes', 'Согласовано', cnt('yes'), 'thumb', '#12B76A'], ['no', 'Отказано', cnt('no'), 'alert', '#F04438']];
   // новые сверху
   const list = ideas.filter(x => flt === 'all' || x.status === flt).slice().sort((a, b) => (b.order || 0) - (a.order || 0));
-  const ok = fm.name.trim() && fm.title.trim() && fm.desc.trim();
+  const ok = fm.title.trim() && fm.desc.trim();
   const submit = async e => {
     e.preventDefault();
     if (!ok) return;
-    localStorage.setItem(NAME, fm.name.trim());
-    await save('ideas', { cat: fm.cat, title: fm.title.trim(), author: fm.name.trim(), date: today(), status: 'wait', reason: '', desc: fm.desc.trim() });
+    await save('ideas', { cat: fm.cat, title: fm.title.trim(), author: me.name, authorId: me.id, date: today(), status: 'wait', reason: '', desc: fm.desc.trim() });
     setFm(f => ({ ...f, title: '', desc: '' }));
     setFlt('all');
   };
@@ -89,9 +91,9 @@ export default function Ideas() {
     <main className="page">
       <div className="head">
         <div><h1>Идеи</h1><p>Предложения команды на согласование. Написать может каждый, видят все.</p></div>
-        <a href="#new-idea" className="btn" onClick={e => { e.preventDefault(); document.getElementById('f-name')?.focus(); }}>+ Предложить идею</a>
+        <a href="#new-idea" className="btn" onClick={e => { e.preventDefault(); document.getElementById('f-title')?.focus(); }}>+ Предложить идею</a>
       </div>
-      <nav aria-label="Фильтр по статусу" className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+      <nav aria-label="Фильтр по статусу" className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 200px), 1fr))', gap: 12 }}>
         {F.map(([k, l, n, icon, c]) => (
           <button key={k} onClick={() => setFlt(k)} className="card" style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '16px 18px', border: `2px solid ${flt === k ? 'var(--ink)' : 'transparent'}`, cursor: 'pointer', textAlign: 'left' }}>
             <Ic name={icon} color={c} size={46} /><span><b style={{ display: 'block', fontSize: 28, lineHeight: 1.1 }}>{n}</b><span className="small" style={{ fontWeight: 700, color: 'var(--sub)' }}>{l}</span></span>
@@ -103,9 +105,9 @@ export default function Ideas() {
           {list.map(i => <Card key={i.id} i={i} />)}
           {!list.length && <Empty>В этом статусе пока нет идей</Empty>}
         </div>
-        <form id="new-idea" className="card form" onSubmit={submit} style={{ flex: '1 1 360px', padding: 22, display: 'flex', flexDirection: 'column', gap: 14, position: 'sticky', top: 90 }}>
+        <form id="new-idea" className="card form sticky-form" onSubmit={submit} style={{ flex: '1 1 360px', padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}><Ic name="bulb" color="#F79009" size={44} /><h2 style={{ fontSize: 22, fontWeight: 800 }}>Новая идея</h2></div>
-          <div className="field"><label className="lbl" htmlFor="f-name">Ваше имя</label><input id="f-name" value={fm.name} onChange={set('name')} placeholder="Например, Айсултан" /></div>
+          <div className="small muted">Автор: <b style={{ color: 'var(--ink)' }}>{me.name}</b></div>
           <div className="field"><label className="lbl" htmlFor="f-cat">Тема</label><select id="f-cat" value={fm.cat} onChange={set('cat')}>{Object.keys(CAT).map(c => <option key={c}>{c}</option>)}</select></div>
           <div className="field"><label className="lbl" htmlFor="f-title">Заголовок</label><input id="f-title" value={fm.title} onChange={set('title')} placeholder="Коротко, в одну строку" /></div>
           <div className="field"><label className="lbl" htmlFor="f-desc">Подробное описание</label><textarea id="f-desc" rows={6} value={fm.desc} onChange={set('desc')} placeholder="Что предлагаете, зачем и как это сделать. Видно по кнопке «Подробнее»" /></div>

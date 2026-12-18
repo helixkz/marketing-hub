@@ -1,90 +1,131 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { SEED } from './seed';
+import { SEED, SEED_VERSION } from './seed';
 
 // Где лежат данные:
-// — если в config.js заданы ключи Supabase, всё хранится в общей базе и видно всей команде;
-// — иначе демо-режим: данные хранятся только в этом браузере (localStorage).
+// — если в config.js заданы ключи Supabase, всё хранится в общей базе, вход по почте и паролю;
+// — иначе демо-режим: данные и «аккаунты» хранятся только в этом браузере (localStorage).
 const cfg = window.HUB_CONFIG || {};
 export const SHARED = !!(cfg.supabaseUrl && cfg.supabaseKey);
+const ADMIN_EMAILS = (cfg.adminEmails || []).map(e => String(e).trim().toLowerCase()).filter(Boolean);
+export const ROLES = ['Директор по маркетингу', 'Таргетолог', 'Дизайнер', 'Видеограф', 'Другое'];
+const DIRECTOR = ROLES[0];
+
+// Оставляем только адрес проекта: https://<id>.supabase.co (без /rest/v1/ и прочих хвостов)
+function cleanUrl(raw) {
+  const u = new URL(String(raw).trim());
+  const m = u.hostname === 'supabase.com' && u.pathname.match(/project\/([a-z0-9]+)/i);
+  return m ? `https://${m[1]}.supabase.co` : u.origin;
+}
 let sb = null, CFG_ERROR = '';
-try { if (SHARED) sb = createClient(String(cfg.supabaseUrl).trim(), String(cfg.supabaseKey).trim()); }
+try { if (SHARED) sb = createClient(cleanUrl(cfg.supabaseUrl), String(cfg.supabaseKey).trim().replace(/\s+/g, '')); }
 catch (e) { CFG_ERROR = 'Ошибка в config.js: ' + e.message + '. Проверьте адрес Supabase — он должен начинаться с https://'; }
+export const supabase = sb;
+
 const TABLE = 'records';
 const LS = 'helix-hub-data-v1';
+const LS_USER = 'hub-local-user';
 const COLLECTIONS = Object.keys(SEED);
+const ver = c => SEED_VERSION[c] || 1;
 
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || String(a.id).localeCompare(String(b.id));
 const group = rows => {
   const out = Object.fromEntries(COLLECTIONS.map(c => [c, []]));
-  const seeded = new Set();
+  const meta = {};
   rows.forEach(r => {
-    if (r.collection === '_meta') seeded.add(r.id);
+    if (r.collection === '_meta') meta[r.id] = r.data || {};
     else if (out[r.collection]) out[r.collection].push({ ...r.data, id: r.id });
   });
   COLLECTIONS.forEach(c => out[c].sort(byOrder));
-  return { data: out, seeded };
+  return { data: out, meta };
 };
-
-function readLocal() {
-  try { return JSON.parse(localStorage.getItem(LS)) || null; } catch { return null; }
-}
-function writeLocal(state) {
-  try { localStorage.setItem(LS, JSON.stringify(state)); } catch { /* переполнено — игнорируем */ }
-}
+const readLocal = () => { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch { return null; } };
+const writeLocal = s => { try { localStorage.setItem(LS, JSON.stringify(s)); } catch { /* переполнено */ } };
+const AUTH_RU = m => ({
+  'Invalid login credentials': 'Неверная почта или пароль',
+  'Email not confirmed': 'Почта не подтверждена — откройте письмо от Supabase и нажмите ссылку',
+  'User already registered': 'Такая почта уже зарегистрирована — войдите',
+  'Password should be at least 6 characters.': 'Пароль должен быть не короче 6 символов'
+}[m] || m);
 
 const Ctx = createContext(null);
 
 export function DataProvider({ children }) {
   const [data, setData] = useState(null);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(CFG_ERROR);
   const [toast, setToast] = useState('');
+  const [authUser, setAuthUser] = useState(undefined); // undefined — ещё проверяем, null — не вошёл
+  const [recovery, setRecovery] = useState(false);
   const dataRef = useRef(null);
   dataRef.current = data;
 
   const flash = useCallback(msg => { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(''), 2600); }, []);
 
-  // Первая загрузка
+  // ——— Вход ———
+  useEffect(() => {
+    if (!SHARED) { setAuthUser(localStorage.getItem(LS_USER) ? { id: localStorage.getItem(LS_USER), local: true } : null); return; }
+    if (!sb) { setAuthUser(null); return; }
+    sb.auth.getSession().then(({ data: d }) => setAuthUser(d.session?.user || null));
+    const { data: sub } = sb.auth.onAuthStateChange((ev, session) => {
+      if (ev === 'PASSWORD_RECOVERY') setRecovery(true);
+      setAuthUser(session?.user || null);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, []);
+  const uid = authUser?.id || null;
+
+  // ——— Загрузка данных ———
   useEffect(() => {
     let alive = true;
+    if (!SHARED) {
+      const local = readLocal() || {};
+      const v = local._v || {};
+      const out = { _v: { ...v } };
+      COLLECTIONS.forEach(c => {
+        const fresh = !local[c] || (v[c] || 1) < ver(c);
+        out[c] = (fresh ? SEED[c].map(x => ({ ...x })) : local[c]).slice().sort(byOrder);
+        out._v[c] = ver(c);
+      });
+      if (local.profiles) out.profiles = local.profiles; // демо-аккаунты не сбрасываем
+      writeLocal(out);
+      setData(out);
+      return;
+    }
+    if (!uid || !sb) { setData(null); return; }
     (async () => {
-      if (!SHARED) {
-        const local = readLocal() || {};
-        const out = {};
-        COLLECTIONS.forEach(c => { out[c] = (local[c] || SEED[c].map(x => ({ ...x }))).slice().sort(byOrder); });
-        writeLocal(out);
-        if (alive) setData(out);
-        return;
-      }
       try {
-        if (CFG_ERROR) throw new Error(CFG_ERROR);
         const { data: rows, error: e } = await sb.from(TABLE).select('collection,id,data');
         if (e) throw e;
-        const { data: out, seeded } = group(rows);
-        // Коллекции, которых ещё нет в базе, заполняем исходными данными (один раз)
-        const toSeed = COLLECTIONS.filter(c => !seeded.has(c));
-        if (toSeed.length) {
-          const ins = [];
-          toSeed.forEach(c => {
-            SEED[c].forEach(x => { const { id, ...rest } = x; ins.push({ collection: c, id, data: rest }); });
-            ins.push({ collection: '_meta', id: c, data: { seeded: new Date().toISOString() } });
+        const { data: out, meta } = group(rows);
+        const ins = [], upd = [];
+        COLLECTIONS.forEach(c => {
+          const m = meta[c];
+          const rowsOf = () => SEED[c].map(x => { const { id, ...rest } = x; return { collection: c, id, data: rest }; });
+          if (!m) {
+            ins.push(...rowsOf());
             if (!out[c].length) out[c] = SEED[c].map(x => ({ ...x })).sort(byOrder);
-          });
-          const { error: e2 } = await sb.from(TABLE).upsert(ins, { onConflict: 'collection,id', ignoreDuplicates: true });
-          if (e2) throw e2;
-        }
-        if (alive) setData(out);
+            upd.push({ collection: '_meta', id: c, data: { seeded: new Date().toISOString(), v: ver(c) } });
+          } else if ((m.v || 1) < ver(c)) {
+            // данные обновились в новой версии сайта — перезаписываем эти записи
+            upd.push(...rowsOf(), { collection: '_meta', id: c, data: { ...m, v: ver(c), upgraded: new Date().toISOString() } });
+            const seedIds = new Set(SEED[c].map(x => x.id));
+            out[c] = [...out[c].filter(x => !seedIds.has(x.id)), ...SEED[c].map(x => ({ ...x }))].sort(byOrder);
+          }
+        });
+        if (ins.length) { const { error: e2 } = await sb.from(TABLE).upsert(ins, { onConflict: 'collection,id', ignoreDuplicates: true }); if (e2) throw e2; }
+        if (upd.length) { const { error: e3 } = await sb.from(TABLE).upsert(upd, { onConflict: 'collection,id' }); if (e3) throw e3; }
+        if (alive) { setData(out); setError(''); }
       } catch (e) {
         console.error(e);
-        if (alive) setError('Не удалось подключиться к общей базе: ' + (e.message || e) + '. Проверьте ключи в config.js и что таблица создана (см. README).');
+        if (alive) setError('Не удалось подключиться к общей базе: ' + (e.message || e) + '. Проверьте ключи в config.js и что код из supabase.sql выполнен (см. README).');
       }
     })();
     return () => { alive = false; };
-  }, []);
+  }, [uid]);
 
-  // Живые обновления: правки коллег появляются без перезагрузки
+  // ——— Живые обновления: правки коллег появляются без перезагрузки ———
   useEffect(() => {
-    if (!sb) return;
+    if (!sb || !uid) return;
     const ch = sb.channel('records-live').on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, p => {
       const row = p.new && p.new.collection ? p.new : p.old;
       if (!row || !COLLECTIONS.includes(row.collection)) return;
@@ -96,7 +137,7 @@ export function DataProvider({ children }) {
       });
     }).subscribe();
     return () => { sb.removeChannel(ch); };
-  }, []);
+  }, [uid]);
 
   const apply = useCallback((col, fn) => {
     setData(d => {
@@ -106,7 +147,7 @@ export function DataProvider({ children }) {
     });
   }, []);
 
-  const save = useCallback(async (col, item) => {
+  const save = useCallback(async (col, item, { quiet } = {}) => {
     const list = dataRef.current?.[col] || [];
     const id = item.id || (col.slice(0, 2) + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     const order = item.order ?? (Math.max(0, ...list.map(x => x.order || 0)) + 1);
@@ -117,7 +158,7 @@ export function DataProvider({ children }) {
       const { error: e } = await sb.from(TABLE).upsert({ collection: col, id, data: rest, updated_at: new Date().toISOString() });
       if (e) { flash('Не сохранилось: ' + e.message); return null; }
     }
-    flash('Сохранено');
+    if (!quiet) flash('Сохранено');
     return full;
   }, [apply, flash]);
 
@@ -130,10 +171,60 @@ export function DataProvider({ children }) {
     flash('Удалено');
   }, [apply, flash]);
 
-  const resetDemo = useCallback(() => { localStorage.removeItem(LS); location.reload(); }, []);
+  // ——— Профиль текущего пользователя ———
+  const me = useMemo(() => {
+    if (!authUser || !data) return null;
+    const p = data.profiles.find(x => x.id === authUser.id);
+    const md = authUser.user_metadata || {};
+    return { id: authUser.id, email: authUser.email || p?.email || '', name: p?.name || md.name || (authUser.email || '').split('@')[0] || 'Без имени', role: p?.role || md.role || 'Другое', ...p };
+  }, [authUser, data]);
 
-  const value = useMemo(() => ({ data, save, remove, error, toast, flash, resetDemo }), [data, save, remove, error, toast, flash, resetDemo]);
+  // У нового пользователя создаём запись профиля, чтобы его видели коллеги
+  useEffect(() => {
+    if (!me || !data || data.profiles.some(p => p.id === me.id)) return;
+    save('profiles', { id: me.id, name: me.name, role: me.role, email: me.email, joined: new Date().toISOString() }, { quiet: true });
+  }, [me, data, save]);
+
+  const isAdmin = !!me && (SHARED && ADMIN_EMAILS.length ? ADMIN_EMAILS.includes((me.email || '').toLowerCase()) : me.role === DIRECTOR);
+
+  const auth = useMemo(() => ({
+    async signIn(email, password) {
+      const { error: e } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+      return e ? AUTH_RU(e.message) : '';
+    },
+    async signUp(email, password, name, role) {
+      const { data: d, error: e } = await sb.auth.signUp({ email: email.trim(), password, options: { data: { name: name.trim(), role }, emailRedirectTo: location.origin + location.pathname } });
+      if (e) return { error: AUTH_RU(e.message) };
+      if (d.user && d.user.identities && d.user.identities.length === 0) return { error: AUTH_RU('User already registered') };
+      return { confirm: !d.session };
+    },
+    async resetPassword(email) {
+      const { error: e } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: location.origin + location.pathname });
+      return e ? AUTH_RU(e.message) : '';
+    },
+    async updatePassword(password) {
+      const { error: e } = await sb.auth.updateUser({ password });
+      if (!e) setRecovery(false);
+      return e ? AUTH_RU(e.message) : '';
+    },
+    async signOut() {
+      if (SHARED) await sb.auth.signOut();
+      else { localStorage.removeItem(LS_USER); setAuthUser(null); }
+    },
+    // демо-режим: «вход» без пароля
+    localSignIn(id) { localStorage.setItem(LS_USER, id); setAuthUser({ id, local: true }); },
+    async localSignUp(name, role) {
+      const p = await save('profiles', { name: name.trim(), role, email: '', joined: new Date().toISOString() }, { quiet: true });
+      localStorage.setItem(LS_USER, p.id); setAuthUser({ id: p.id, local: true });
+    }
+  }), [save]);
+
+  const resetDemo = useCallback(() => { localStorage.removeItem(LS); localStorage.removeItem(LS_USER); location.reload(); }, []);
+
+  const value = useMemo(() => ({ data, save, remove, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery, adminConfigured: ADMIN_EMAILS.length > 0 }),
+    [data, save, remove, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
 export const useData = () => useContext(Ctx);
+export const personOf = (data, id) => data.profiles.find(p => p.id === id);

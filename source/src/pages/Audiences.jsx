@@ -56,6 +56,8 @@ function Head({ right }) {
 // ——— Брейнмап ———
 export function Brainmap() {
   const { data } = useData();
+  const [fit, setFit] = useState(1);
+  const boxRef = (el) => { if (el && !el._ro) { el._ro = new ResizeObserver(() => setFit(Math.max(0.6, Math.min(1, (el.clientWidth - 8) / 1000)))); el._ro.observe(el); setTimeout(() => { el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2; }, 300); } };
   const segs = data.segments;
   const [sel, setSel] = useState(segs[0]?.id);
   const [rot, setRot] = useState(0);
@@ -82,13 +84,13 @@ export function Brainmap() {
     <main className="page">
       <Head />
       <div className="row-flex" style={{ alignItems: 'stretch' }}>
-        <section className="card" style={{ flex: '999 1 720px', minWidth: 0, position: 'relative', overflow: 'auto' }}>
+        <section ref={boxRef} className="card" style={{ flex: '999 1 720px', minWidth: 0, position: 'relative', overflowX: fit <= 0.6 ? 'auto' : 'hidden', overflowY: 'hidden', height: 780 * fit * zoom + 8 }}>
           <div style={{ position: 'absolute', top: 16, right: 16, display: 'flex', gap: 6, zIndex: 2 }}>
             <button className="btn ghost sm" style={{ background: 'var(--card)' }} onClick={() => setRot(r => r + 360 / segs.length)}>⟲ Повернуть</button>
             <button className="x" style={{ background: 'var(--card)', border: '1px solid var(--line)', width: 40, height: 40 }} aria-label="Приблизить" onClick={() => setZoom(z => Math.min(1.4, z + 0.1))}>+</button>
             <button className="x" style={{ background: 'var(--card)', border: '1px solid var(--line)', width: 40, height: 40 }} aria-label="Отдалить" onClick={() => setZoom(z => Math.max(0.6, z - 0.1))}>−</button>
           </div>
-          <div className="map" style={{ transform: `scale(${zoom})` }}>
+          <div className="map" style={{ transform: `scale(${zoom * fit})`, transformOrigin: '0 0', marginBottom: -780 * (1 - zoom * fit), marginRight: -1000 * (1 - zoom * fit) }}>
             {lines.map((l, i) => <div key={i} className="line" style={{ ...l, transition: 'all .5s' }} />)}
             <div style={{ position: 'absolute', left: 430, top: 320, width: 140, height: 140, borderRadius: '50%', background: 'var(--on)', display: 'grid', placeItems: 'center', boxShadow: '0 0 0 12px var(--chip)' }}>
               <span className="logo"><img src="img/logo.png" alt="Helix" style={{ height: 22 }} /></span>
@@ -139,7 +141,7 @@ export function Segments() {
     <main className="page">
       <Head />
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>{F.map(([id, l]) => <button key={id} className={'filter' + (f === id ? ' on' : '')} onClick={() => setF(id)}>{l}</button>)}</div>
-      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(340px, 1fr))', gap: 18 }}>
+      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 340px), 1fr))', gap: 18 }}>
         {list.map(s => {
           const st = status(s);
           return (
@@ -187,7 +189,7 @@ export function Compare() {
     R('Оффер', 'tag', s => s.offer),
     R('Статус', 'shield', s => (s.conf ? 'Подтверждён' : 'Гипотеза'))
   ];
-  const cols = `200px repeat(${segs.length}, minmax(150px, 1fr))`;
+  const cols = `200px repeat(${segs.length}, minmax(min(100%, 150px), 1fr))`;
   return (
     <main className="page">
       <Head />
@@ -247,7 +249,7 @@ export function Profile() {
             {s.persona && <p className="small muted" style={{ marginTop: 8 }}>{s.persona}</p>}
           </div>
           {s.facts?.length > 0 && (
-            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12 }}>
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: 12 }}>
               {s.facts.map((f, i) => <div key={i} className="card" style={{ padding: 18 }}><Ic name={f.icon} color={s.color} size={36} /><div style={{ fontSize: 20, fontWeight: 800, marginTop: 12 }}>{f.v}</div><div className="small muted">{f.k}</div></div>)}
             </div>
           )}
@@ -255,7 +257,7 @@ export function Profile() {
       </section>
 
       {core.length > 0 && (
-        <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+        <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 260px), 1fr))', gap: 12 }}>
           {core.map(([k, v, icon, c, bg]) => (
             <div key={k} style={{ background: bg, color: '#101828', borderRadius: 20, padding: '18px 20px', display: 'flex', gap: 14, alignItems: 'center' }}>
               <Ic name={icon} color={c} size={48} /><div><div className="small" style={{ fontWeight: 800, color: '#475467' }}>{k}</div><div style={{ fontSize: 18, fontWeight: 800 }}>{v}</div></div>
@@ -266,7 +268,7 @@ export function Profile() {
 
       <section className="card pad">
         <SectionTitle icon="frown">Боли</SectionTitle>
-        <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 10 }}>
+        <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 10 }}>
           {(s.pains || []).map((p, i) => <div key={i} style={{ background: 'var(--chip)', borderRadius: 16, padding: 16, display: 'flex', flexDirection: 'column', gap: 12 }}><Ic name={p.icon} color="#F04438" size={40} /><b>{p.t}</b></div>)}
         </div>
         {!s.pains?.length && fill}
@@ -276,7 +278,7 @@ export function Profile() {
         <SectionTitle icon="compass">Путь клиента</SectionTitle>
         {s.path?.length ? (
           <>
-            <ol style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(120px, 1fr))`, gap: 10 }}>
+            <ol style={{ listStyle: 'none', margin: '18px 0 0', padding: 0, display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, 120px), 1fr))`, gap: 10 }}>
               {s.path.map((p, i) => (
                 <li key={i} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, textAlign: 'center' }}>
                   <Ic name={p.icon} color={p.win ? '#12B76A' : '#98A2B3'} size={52} radius={26} />
@@ -295,7 +297,7 @@ export function Profile() {
           {s.objections?.length ? (
             <div style={{ marginTop: 16, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {s.objections.map((o, i) => (
-                <div key={i} style={{ display: 'grid', gridTemplateColumns: '1fr 32px 1.4fr', gap: 10, alignItems: 'center' }}>
+                <div key={i} className="obj">
                   <span style={{ background: '#FEE4E2', color: '#912018', borderRadius: 12, padding: '10px 12px', fontWeight: 700, fontSize: 14 }}>«{o.q}»</span>
                   <Ic name="arrow" size={28} radius={14} invertOnDark />
                   <span style={{ background: '#DCFAE6', color: '#05603A', borderRadius: 12, padding: '10px 12px', fontWeight: 700, fontSize: 14 }}>{o.a}</span>
@@ -331,7 +333,7 @@ export function Profile() {
         <div className="card pad" style={{ flex: '1 1 420px' }}>
           <SectionTitle icon="tag" right={<Link to="/offers" className="small muted" style={{ fontWeight: 700 }}>Все офферы →</Link>}>Что предложить</SectionTitle>
           {offers.length ? (
-            <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 10 }}>
+            <div className="grid" style={{ marginTop: 16, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 170px), 1fr))', gap: 10 }}>
               {offers.map(o => <Link key={o.id} to="/offers" style={{ background: 'var(--chip)', borderRadius: 16, padding: 14, display: 'flex', gap: 12, alignItems: 'center' }}><Ic name={o.icon} color={o.color} size={40} /><div><b style={{ fontSize: 14, lineHeight: 1.25, display: 'block' }}>{o.t}</b><span style={{ fontWeight: 800 }}>{o.price}</span></div></Link>)}
             </div>
           ) : <Empty>Нет офферов для этого сегмента. Отметьте сегмент в карточке оффера.</Empty>}

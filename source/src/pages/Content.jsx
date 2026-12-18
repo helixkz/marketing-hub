@@ -46,12 +46,12 @@ export function Matrix() {
       <section className="row-flex">
         <div className="card" style={{ flex: '999 1 680px', minWidth: 0, overflowX: 'auto', padding: 8 }}>
           <div style={{ minWidth: 180 + stages.length * 150 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: `180px repeat(${stages.length}, minmax(140px, 1fr))`, alignItems: 'center' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `180px repeat(${stages.length}, minmax(min(100%, 140px), 1fr))`, alignItems: 'center' }}>
               <span className="small muted" style={{ fontWeight: 800, padding: 10 }}>СЕГМЕНТ × ЭТАП</span>
               {stages.map(x => <span key={x.id} style={{ display: 'flex', gap: 8, alignItems: 'center', justifyContent: 'center', padding: 10, fontWeight: 800, fontSize: 14 }}><Ic name={x.icon} color={x.color} size={26} radius={8} />{x.name}</span>)}
             </div>
             {segs.map(sg => (
-              <div key={sg.id} style={{ display: 'grid', gridTemplateColumns: `180px repeat(${stages.length}, minmax(140px, 1fr))`, gap: 6, padding: '4px 0' }}>
+              <div key={sg.id} style={{ display: 'grid', gridTemplateColumns: `180px repeat(${stages.length}, minmax(min(100%, 140px), 1fr))`, gap: 6, padding: '4px 0' }}>
                 <Link to={'/audiences/' + sg.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '0 8px' }}><Avatar seg={sg} size={34} /><b style={{ fontSize: 13.5, lineHeight: 1.2 }}>{sg.name}</b></Link>
                 {stages.map(x => {
                   const c = cell(sg, x), on = sg.id === sid && x.id === stid;
@@ -106,7 +106,7 @@ export function Hooks() {
         {data.rules.map(r => <button key={r.id} onClick={() => rEd.open(r)} className="pill" style={{ border: 0, cursor: 'pointer', background: r.bad ? '#FEE4E2' : 'var(--chip)', color: r.bad ? '#912018' : 'var(--sub)', fontSize: 12.5 }}>{r.t}</button>)}
         <button className="btn ghost sm" onClick={() => rEd.open({ t: '', bad: false })}>+ Правило</button>
       </section>
-      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
+      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 320px), 1fr))' }}>
         {data.hooks.map(h => (
           <article key={h.id} className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>

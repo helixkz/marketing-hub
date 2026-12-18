@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import PromoFeed from './PromoFeed';
 import { useSearchParams } from 'react-router-dom';
 import { useData } from '../store';
 import { EditBtn, EditModal, Empty, Ic, Pill, fmtT, useEditor } from '../ui';
@@ -8,18 +9,22 @@ const SCHEMA = [
   { key: 'type', label: 'Тип', type: 'select', options: ['Лаборатория', 'Клиника', 'Другое'], half: true },
   { key: 'logo', label: 'Логотип', type: 'image', max: 500 },
   { key: 'who', label: 'Кто они (одной строкой)' },
+  { key: 'positioning', label: 'Позиционирование', type: 'textarea', rows: 3, hint: 'Как они себя продают и на чём делают акцент' },
+  { key: 'facts', label: 'Цифры и факты', type: 'rows', cols: [{ key: 'v', label: 'Цифра' }, { key: 'k', label: 'Что значит', flex: 2 }] },
   { key: 'points', label: 'Точки', half: true, ph: '20+ отделений в Алматы' },
   { key: 'visit', label: 'Выезд на дом', half: true },
   { key: 'site', label: 'Сайт', ph: 'https://…' },
   { key: 'color', label: 'Цвет', type: 'color' },
   { key: 'offers', label: 'Офферы и цены', type: 'lines' },
+  { key: 'loyalty', label: 'Программа лояльности', type: 'lines' },
+  { key: 'services', label: 'Услуги и сервисы', type: 'lines' },
   { key: 'strong', label: 'Сильные стороны', type: 'lines' },
   { key: 'weak', label: 'Слабые стороны', type: 'lines' },
   { key: 'chance', label: 'Наша возможность', type: 'lines' },
   { key: 'segments', label: 'Сегменты', type: 'lines' },
   { key: 'channels', label: 'Каналы', type: 'lines' }
 ];
-const BLOCKS = [['offers', 'Офферы и цены', 'tag', '#7A5AF8', '#EBE9FE'], ['strong', 'Сильные', 'thumb', '#079455', '#DCFAE6'], ['weak', 'Слабые', 'alert', '#D92D20', '#FEE4E2'], ['chance', 'Наша возможность', 'zap', '#DC6803', '#FEF0C7'], ['segments', 'Сегменты', 'compass', '#1570EF', '#D1E9FF'], ['channels', 'Каналы', 'camera', '#C11574', '#FCE7F6']];
+const BLOCKS = [['offers', 'Офферы и цены', 'tag', '#7A5AF8', '#EBE9FE'], ['loyalty', 'Лояльность', 'card', '#6941C6', '#F4EBFF'], ['services', 'Услуги и сервисы', 'steth', '#0E7090', '#CFF9FE'], ['strong', 'Сильные', 'thumb', '#079455', '#DCFAE6'], ['weak', 'Слабые', 'alert', '#D92D20', '#FEE4E2'], ['chance', 'Наша возможность', 'zap', '#DC6803', '#FEF0C7'], ['segments', 'Сегменты', 'compass', '#1570EF', '#D1E9FF'], ['channels', 'Каналы', 'camera', '#C11574', '#FCE7F6']];
 const host = u => (u || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 const Logo = ({ src, name, h = 40 }) => (
@@ -47,11 +52,11 @@ export default function Competitors() {
         <button className="btn" onClick={() => ed.open({ name: '', type: 'Лаборатория', color: '#475467', offers: [], strong: [], weak: [], chance: [], segments: [], channels: [] })}>+ Добавить</button>
       </div>
 
-      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(210px, 1fr))', gap: 12 }}>
+      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
         {comps.map(c => (
           <button key={c.id} className="card lift" onClick={() => setSp({ c: c.id })} style={{ padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, border: `2px solid ${cur?.id === c.id ? 'var(--ink)' : 'var(--line)'}` }}>
             <Logo src={c.logo} name={c.name} />
-            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center' }}><b style={{ fontSize: 16 }}>{c.name}</b><Pill>{c.type}</Pill></div>
+            <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>{c.name}</b><Pill>{c.type}</Pill></div>
             {c.points && <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><Ic name="pin" color={c.color} size={26} radius={8} />{c.points}</div>}
             {c.visit && <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><Ic name="car" color={c.color} size={26} radius={8} />{c.visit}</div>}
           </button>
@@ -73,7 +78,7 @@ export default function Competitors() {
                 {t.rows.map(r => {
                   const helix = /helix/i.test(r.name);
                   return (
-                    <div key={r.name} style={{ display: 'grid', gridTemplateColumns: '110px 1fr 120px', gap: 12, alignItems: 'center' }}>
+                    <div key={r.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 110px) 1fr auto', gap: 12, alignItems: 'center' }}>
                       <b style={{ fontSize: 14 }}>{r.name}</b>
                       <span style={{ height: 24, background: 'var(--chip)', borderRadius: 6, display: 'flex', overflow: 'hidden' }}>
                         <span style={{ width: Math.round(r.price / max * 100) + '%', background: helix ? '#12B76A' : '#98A2B3' }} />
@@ -112,7 +117,9 @@ export default function Competitors() {
             {cur.site && <a href={cur.site} target="_blank" rel="noreferrer" className="small" style={{ fontWeight: 700 }}>{host(cur.site)} ↗</a>}
             <EditBtn onClick={() => ed.open(cur)} />
           </div>
-          <div className="grid" style={{ marginTop: 18, gridTemplateColumns: 'repeat(auto-fill, minmax(240px, 1fr))', gap: 12 }}>
+          {cur.positioning && <div style={{ marginTop: 16, background: 'var(--on)', color: 'var(--onT)', borderRadius: 18, padding: '16px 18px' }}><div className="small" style={{ fontWeight: 800, opacity: .7 }}>ПОЗИЦИОНИРОВАНИЕ</div><div style={{ fontSize: 17, fontWeight: 700, marginTop: 4, lineHeight: 1.4 }}>{cur.positioning}</div></div>}
+          {cur.facts?.length > 0 && <div className="grid" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10 }}>{cur.facts.map((f, i) => <div key={i} style={{ background: 'var(--chip)', borderRadius: 14, padding: '12px 14px' }}><div style={{ fontSize: 20, fontWeight: 800, color: cur.color }}>{f.v}</div><div className="small muted">{f.k}</div></div>)}</div>}
+          <div className="grid" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
             {BLOCKS.map(([k, title, icon, c, bg]) => (
               <div key={k} style={{ background: bg, color: '#101828', borderRadius: 18, padding: 16 }}>
                 <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><Ic name={icon} color={c} size={32} radius={10} /><b>{title}</b></div>
@@ -122,9 +129,10 @@ export default function Competitors() {
               </div>
             ))}
           </div>
-          <p className="note" style={{ marginTop: 12 }}>Сильные, слабые и возможности — наши выводы по сайтам, не данные исследований. В рекламе конкурентов не называем.</p>
+          <p className="note" style={{ marginTop: 12 }}>Цифры — из открытых источников: сайты, 2ГИС, СМИ, данные на декабрь 2026. Сильные, слабые и возможности — наши выводы, не исследования. В рекламе конкурентов не называем.</p>
         </section>
       )}
+      {cur && data.sources.some(s => s.comp === cur.id) && <PromoFeed only={data.sources.filter(s => s.comp === cur.id).map(s => s.id)} title={'Акции на сайте: ' + cur.name} compact />}
 
       {ed.item && <EditModal wide title={ed.item.id ? 'Конкурент: ' + ed.item.name : 'Новый конкурент'} value={ed.item} schema={SCHEMA}
         onSave={async v => { const r = await ed.save(v); if (r) setSp({ c: r.id }); }} onDelete={ed.del && (async () => { await ed.del(); setSp({}); })} onClose={ed.close} />}

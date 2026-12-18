@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import PromoFeed from './PromoFeed';
 import { useData } from '../store';
 import { Avatar, EditModal, Empty, Ic, Pill, useEditor } from '../ui';
 
@@ -22,6 +24,8 @@ export default function Offers() {
   const all = data.offers;
   const list = all.filter(o => (f === 'all' || (o.segs || []).includes(f)) && (!ty || o.type === ty));
   const segOf = id => data.segments.find(s => s.id === id);
+  const [sp, setSp] = useSearchParams();
+  useEffect(() => { if (sp.get('new')) { ed.open({ t: '', price: '', old: '', type: 'Акция', segs: [], color: '#12B76A', icon: 'tag' }); setSp({}); } }, [sp]);
   return (
     <main className="page">
       <div className="head">
@@ -35,7 +39,7 @@ export default function Offers() {
         <button className={'filter' + (f === 'all' ? ' on' : '')} onClick={() => setF('all')}>Все · {all.length}</button>
         {data.segments.map(s => <button key={s.id} className={'filter' + (f === s.id ? ' on' : '')} onClick={() => setF(s.id)}><Avatar seg={s} size={26} ring={0} />{s.name}</button>)}
       </div>
-      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
+      <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 230px), 1fr))' }}>
         {list.map(o => {
           const [bg, fg] = TYPES[o.type] || TYPES['Комплекс'];
           return (
@@ -51,6 +55,7 @@ export default function Offers() {
         })}
         {!list.length && <Empty>Нет офферов с такими фильтрами</Empty>}
       </section>
+      <PromoFeed title="Акции на сайтах: Helix и конкуренты" />
       <p className="note">Нажмите на карточку, чтобы изменить или удалить оффер. Сюда добавляем только реальные предложения Helix — идеи новых акций идут в раздел «Идеи».</p>
       {ed.item && <EditModal title={ed.item.id ? 'Оффер' : 'Новый оффер'} value={ed.item} schema={SCHEMA} onSave={ed.save} onDelete={ed.del} onClose={ed.close} />}
     </main>
