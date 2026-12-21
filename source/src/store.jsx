@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
-import { SEED, SEED_VERSION } from './seed';
+import { SEED, SEED_VERSION, SEED_ADD } from './seed';
 import { dataUrlToBlob, externalize, hasDataImg } from './imgstore';
 
 // Где лежат данные:
@@ -81,6 +81,31 @@ const AUTH_RU = m => ({
   'Password should be at least 6 characters.': 'Пароль должен быть не короче 6 символов'
 }[m] || m);
 
+
+// Добавки к уже работающей базе: новая запись появляется один раз, правки команды не затрагиваются.
+// Возвращает строки для записи в базу; out меняется на месте.
+function additions(out, done) {
+  const rows = [], keys = [];
+  SEED_ADD.forEach(a => {
+    if (done(a.key)) return;
+    keys.push(a.key);
+    (a.add || []).forEach(([c, id]) => {
+      if (out[c].some(x => x.id === id)) return;
+      const it = SEED[c].find(x => x.id === id); if (!it) return;
+      out[c] = [...out[c], { ...it }].sort(byOrder);
+      const { id: _i, ...rest } = it; rows.push({ collection: c, id, data: rest });
+    });
+    (a.tagOffers || []).forEach(([oid, seg]) => {
+      const o = out.offers.find(x => x.id === oid);
+      if (!o || (o.segs || []).includes(seg)) return;
+      const next = { ...o, segs: [...(o.segs || []), seg] };
+      out.offers = out.offers.map(x => (x.id === oid ? next : x));
+      const { id: _i, ...rest } = next; rows.push({ collection: 'offers', id: oid, data: rest });
+    });
+  });
+  return { rows, keys };
+}
+
 const Ctx = createContext(null);
 
 export function DataProvider({ children }) {
@@ -120,6 +145,10 @@ export function DataProvider({ children }) {
         out._v[c] = ver(c);
       });
       if (local.profiles) out.profiles = local.profiles; // демо-аккаунты не сбрасываем
+      const added = { ...(local._add || {}) };
+      const ad = additions(out, k => added[k]);
+      ad.keys.forEach(k => { added[k] = true; });
+      out._add = added;
       writeLocal(out);
       setData(out);
       return;
@@ -145,6 +174,9 @@ export function DataProvider({ children }) {
             out[c] = [...out[c].filter(x => !seedIds.has(x.id)), ...SEED[c].map(x => ({ ...x }))].sort(byOrder);
           }
         });
+        const ad = additions(out, k => meta['add-' + k]);
+        ad.rows.forEach(r => (r.collection === 'offers' ? upd : ins).push(r));
+        ad.keys.forEach(k => upd.push({ collection: '_meta', id: 'add-' + k, data: { added: new Date().toISOString() } }));
         if (ins.length) { const { error: e2 } = await sb.from(TABLE).upsert(ins, { onConflict: 'collection,id', ignoreDuplicates: true }); if (e2) throw e2; }
         if (upd.length) { const { error: e3 } = await sb.from(TABLE).upsert(upd, { onConflict: 'collection,id' }); if (e3) throw e3; }
         if (alive) { setData(out); setError(''); }

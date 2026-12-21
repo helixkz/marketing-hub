@@ -63,7 +63,7 @@ export default function Home() {
     <main className="page" style={{ gap: 24 }}>
       <section style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', alignItems: 'flex-end', gap: 16 }}>
         <div>
-          <h1 style={{ fontSize: 36, fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.1 }}>{hi}, {me.name.split(' ')[0]}</h1>
+          <h1 style={{ fontSize: 'clamp(26px, 7vw, 36px)', fontWeight: 800, letterSpacing: '-.02em', lineHeight: 1.1 }}>{hi}, {me.name.split(' ')[0]}</h1>
           <p style={{ marginTop: 8, fontSize: 16, color: 'var(--sub)' }}>{mine.length ? `У вас ${mine.length} ${mine.length === 1 ? 'открытая задача' : mine.length < 5 ? 'открытые задачи' : 'открытых задач'}` : 'Открытых задач нет'}{isAdmin && toReview.length + ideasWait.length > 0 ? ` · ждут вашего решения: ${toReview.length + ideasWait.length}` : ''}</p>
         </div>
         <div className="quick">
@@ -71,7 +71,7 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="row-flex" style={{ alignItems: 'stretch' }}>
+      <section className="row-flex" style={{ alignItems: 'flex-start' }}>
         <div className="card pad" style={{ flex: '999 1 560px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}><h2 style={{ fontSize: 22, fontWeight: 800 }}>Мои задачи</h2><Link to="/tasks" className="small muted" style={{ fontWeight: 700 }}>Все задачи →</Link></div>
           {mine.length ? <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 10 }}>{mine.slice(0, 6).map(t => <TaskCard key={t.id} t={t} onOpen={openTask} compact />)}</div>

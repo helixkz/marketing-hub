@@ -145,15 +145,15 @@ export function Segments() {
         {list.map(s => {
           const st = status(s);
           return (
-            <Link key={s.id} to={'/audiences/' + s.id} className="card lift" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
-              <div style={{ position: 'relative', height: 300, background: '#E9EDF2' }}>
+            <Link key={s.id} to={'/audiences/' + s.id} className="card lift seg-card" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+              <div className="seg-photo" style={{ position: 'relative', height: 300, background: '#E9EDF2' }}>
                 {s.img && <img loading="lazy" decoding="async" src={s.img} alt={s.full} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 14%' }} />}
                 <Pill bg={st.bg} fg={st.fg} style={{ position: 'absolute', top: 14, left: 14 }}>{s.conf ? 'Подтверждён' : 'Гипотеза'}</Pill>
                 <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, background: s.color }} />
               </div>
-              <div style={{ padding: '20px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}><span style={{ fontSize: 21, fontWeight: 800, lineHeight: 1.2 }}>{s.full}</span><span className="muted" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{s.age}</span></div>
-                <div className="grid" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
+              <div className="seg-body" style={{ padding: '20px 22px 22px', display: 'flex', flexDirection: 'column', gap: 14, flex: 1 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}><span className="seg-name" style={{ fontSize: 21, fontWeight: 800, lineHeight: 1.2 }}>{s.full}</span><span className="muted" style={{ fontWeight: 700, whiteSpace: 'nowrap' }}>{s.age}</span></div>
+                <div className="grid seg-pains" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: 8 }}>
                   {(s.pains || []).slice(0, 3).map((p, i) => (
                     <div key={i} style={{ background: 'var(--chip)', borderRadius: 16, padding: '12px 10px', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, textAlign: 'center' }}>
                       <Ic name={p.icon} color={s.color} size={40} /><span style={{ fontSize: 12.5, fontWeight: 700, lineHeight: 1.25 }}>{p.t}</span>
@@ -238,7 +238,7 @@ export function Profile() {
         <EditBtn onClick={() => ed.open(s)} label="Изменить сегмент" />
       </div>
       <section className="row-flex" style={{ alignItems: 'stretch' }}>
-        <div style={{ flex: '1 1 280px', maxWidth: 360, borderRadius: 24, overflow: 'hidden', background: s.tint || tint(s.color), minHeight: 380, position: 'relative' }}>
+        <div className="prof-photo" style={{ flex: '1 1 280px', maxWidth: 360, borderRadius: 24, overflow: 'hidden', background: s.tint || tint(s.color), minHeight: 380, position: 'relative' }}>
           {s.img && <img loading="lazy" decoding="async" src={s.img} alt={s.persona || s.full} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 10%', position: 'absolute', inset: 0 }} />}
         </div>
         <div style={{ flex: '999 1 520px', display: 'flex', flexDirection: 'column', gap: 16 }}>
