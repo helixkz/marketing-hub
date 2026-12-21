@@ -21,6 +21,10 @@ create policy "staff write" on public.records for all to authenticated using (tr
 revoke all on table public.records from anon;
 grant usage on schema public to authenticated;
 grant select, insert, update, delete on table public.records to authenticated;
+-- Функции Supabase работают под ролью service_role: даём ей доступ к таблице
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.records to service_role;
+
 
 -- Живые обновления: правки коллег появляются у всех без перезагрузки страницы
 do $$ begin

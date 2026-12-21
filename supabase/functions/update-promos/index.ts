@@ -3,10 +3,11 @@
 // и складывает строки про акции, скидки и цены в коллекцию promoFeed — их видно в хабе.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const CORS = {
+const CORS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Max-Age': '86400'
 };
 const PROMO = /(₸|тг\b|тенге|%|скидк|акци|выгод|бесплатн|бонус|кешб|кэшб|подар|спеццен|суперцен|чек-?ап|комплекс|распродаж|дешевле|вместо)/i;
 const JUNK = /(cookie|куки|©|политик|конфиденц|вакан|оферт|лиценз|войти|регистрац|корзин|whatsapp|telegram|instagram|facebook|^\+?\d[\d\s()‒-]{7,}$)/i;
@@ -43,7 +44,7 @@ export function extractPromos(html: string): string[] {
 }
 
 Deno.serve(async req => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: { ...CORS, 'Access-Control-Allow-Headers': req.headers.get('access-control-request-headers') || '*' } });
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
   const { data: rows, error } = await db.from('records').select('id,data,collection').in('collection', ['sources', 'promoFeed']);
   if (error) return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: { ...CORS, 'Content-Type': 'application/json' } });

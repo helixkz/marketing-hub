@@ -52,3 +52,7 @@ select cron.schedule('helix-tg-weekly', '0 4 * * 1', $$ select net.http_post(
   url := 'https://ВАШ_ID_ПРОЕКТА.supabase.co/functions/v1/notify',
   headers := '{"Content-Type": "application/json", "x-notify-secret": "ВАШ_СЕКРЕТ"}'::jsonb,
   body := '{"mode": "weekly"}'::jsonb, timeout_milliseconds := 60000); $$);
+
+-- Функции Supabase работают под ролью service_role: даём ей доступ к таблице
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.records to service_role;

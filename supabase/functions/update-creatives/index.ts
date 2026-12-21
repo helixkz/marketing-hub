@@ -9,10 +9,11 @@
 //   META_API_VERSION  — необязательно, по умолчанию v23.0
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
-const CORS = {
+const CORS: Record<string, string> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
+  'Access-Control-Allow-Headers': '*',
+  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+  'Access-Control-Max-Age': '86400'
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
 const MIN_SPEND_BEST = 10;   // $ — лучшими считаем только объявления с расходом от $10 и от 5 переписок
@@ -39,20 +40,27 @@ async function graph(path: string, params: Record<string, string>, token: string
   return b;
 }
 
-async function toDataUrl(url: string) {
+// Картинка креатива кладётся в хранилище hub-images (ссылка в отчёте вместо тяжёлой data:-строки).
+// Если хранилище не настроено, картинка до 160 КБ вшивается в отчёт, как раньше.
+async function keepImage(db: any, url: string, key: string) {
   try {
     const r = await fetch(url);
     if (!r.ok) return '';
+    const type = r.headers.get('content-type') || 'image/jpeg';
     const buf = new Uint8Array(await r.arrayBuffer());
-    if (buf.length > 160000) return url; // слишком большая — оставляем ссылку
+    const ext = type.split('/')[1]?.replace('jpeg', 'jpg').replace(/[^a-z0-9]/g, '') || 'jpg';
+    const path = `reports/${key}.${ext}`;
+    const { error } = await db.storage.from('hub-images').upload(path, buf, { contentType: type, cacheControl: '31536000', upsert: true });
+    if (!error) return db.storage.from('hub-images').getPublicUrl(path).data.publicUrl;
+    if (buf.length > 160000) return url; // слишком большая — оставляем ссылку Meta
     let s = '';
     for (let i = 0; i < buf.length; i += 0x8000) s += String.fromCharCode(...buf.subarray(i, i + 0x8000));
-    return `data:${r.headers.get('content-type') || 'image/jpeg'};base64,` + btoa(s);
+    return `data:${type};base64,` + btoa(s);
   } catch { return ''; }
 }
 
 Deno.serve(async req => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: { ...CORS, 'Access-Control-Allow-Headers': req.headers.get('access-control-request-headers') || '*' } });
   const token = Deno.env.get('META_TOKEN');
   const accounts = (Deno.env.get('META_ACCOUNT_IDS') || '').split(',').map(s => s.trim().replace(/^act_/, '')).filter(Boolean);
   const ver = Deno.env.get('META_API_VERSION') || 'v23.0';
@@ -98,7 +106,7 @@ Deno.serve(async req => {
       const b = await graph('', { ids: ids.slice(i, i + 25).join(','), fields: 'creative{thumbnail_url,image_url}', thumbnail_width: '400', thumbnail_height: '400' }, token, ver);
       for (const [id, v] of Object.entries<any>(b)) thumbs[id] = v.creative?.image_url || v.creative?.thumbnail_url || '';
     }
-    for (const a of [...best, ...worst] as any[]) a.img = thumbs[a.adId] ? await toDataUrl(thumbs[a.adId]) : '';
+    for (const a of [...best, ...worst] as any[]) a.img = thumbs[a.adId] ? await keepImage(db, thumbs[a.adId], range.id + '/' + a.adId) : '';
 
     const spend = ads.reduce((s, a) => s + a.spend, 0), conv = ads.reduce((s, a) => s + a.conv, 0);
     const rec = {
