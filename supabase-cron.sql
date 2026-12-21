@@ -31,3 +31,18 @@ select cron.schedule(
        timeout_milliseconds := 120000
      ); $$
 );
+
+-- Ежедневный «пинг» базы: раз в сутки в 10:00 по Алматы (05:00 UTC) обращается к функции ping,
+-- чтобы бесплатный проект не ушёл на паузу после недели тишины.
+-- Перед этим загрузите функцию ping (supabase/functions/ping/index.ts) и выключите у неё Enforce JWT verification.
+select cron.unschedule('helix-ping-daily') where exists (select 1 from cron.job where jobname = 'helix-ping-daily');
+select cron.schedule(
+  'helix-ping-daily',
+  '0 5 * * *',
+  $$ select net.http_post(
+       url := 'https://ВАШ_ID_ПРОЕКТА.supabase.co/functions/v1/ping',
+       headers := '{"Content-Type": "application/json"}'::jsonb,
+       body := '{}'::jsonb,
+       timeout_milliseconds := 30000
+     ); $$
+);
