@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SHARED, supabase, useData } from '../store';
+import { SHARED, callFunction, useData } from '../store';
 import { EditModal, Empty } from '../ui';
 
 // Лента акций, которую раз в месяц собирает функция update-promos (см. README)
@@ -13,9 +13,9 @@ export default function PromoFeed({ only, title = 'Акции на сайтах'
   const last = data.promoFeed.map(f => f.fetchedAt).filter(Boolean).sort().pop();
   const run = async () => {
     setBusy(true);
-    const { data: r, error } = await supabase.functions.invoke('update-promos', { body: {} });
+    const { data: r, error } = await callFunction('update-promos');
     setBusy(false);
-    flash(error ? 'Не получилось: ' + (error.message || error) + '. Функция update-promos загружена в Supabase? (README)' : `Готово: обновлено ${r?.updated ?? ''} источников`);
+    flash(error ? 'Не получилось: ' + error : `Готово: обновлено ${r?.updated ?? 0} из ${r?.total ?? 0} источников`);
   };
   return (
     <section className="card pad">

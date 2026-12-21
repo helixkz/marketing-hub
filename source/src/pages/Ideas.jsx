@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useData } from '../store';
 import { EditModal, Empty, Ic, Pill } from '../ui';
+import { LinkedTasks } from './Tasks';
 
 const ST = {
   wait: { l: 'Ожидает решения', bg: '#FFFAEB', ink: '#93370D', dot: '#F79009' },
@@ -12,14 +13,27 @@ const CAT = { 'Оффер': ['tag', '#12B76A'], 'Реклама': ['pin', '#2E90
 const today = () => new Date().toLocaleDateString('ru-RU');
 
 function Card({ i }) {
-  const { save, remove, me, isAdmin } = useData();
+  const { data, save, remove, me, isAdmin, flash } = useData();
   const [open, setOpen] = useState(false);
   const [rej, setRej] = useState(false);
   const [reason, setReason] = useState('');
   const [edit, setEdit] = useState(false);
   const s = ST[i.status] || ST.wait;
   const [icon, cc] = CAT[i.cat] || CAT['Другое'];
-  const decide = (status, why = '') => save('ideas', { ...i, status, reason: why, decidedBy: me.name, decidedAt: status === 'wait' ? '' : today() });
+  const decide = async (status, why = '') => {
+    const r = await save('ideas', { ...i, status, reason: why, decidedBy: me.name, decidedAt: status === 'wait' ? '' : today() });
+    // Согласовали идею — автоматически создаём задачу на её реализацию (один раз), исполнитель — автор идеи
+    if (r && status === 'yes' && !data.tasks.some(t => t.link?.type === 'idea' && t.link.id === i.id)) {
+      const author = data.profiles.find(p => p.id === i.authorId) || data.profiles.find(p => p.name === i.author);
+      const to = author?.id || me.id, now = new Date().toISOString();
+      await save('tasks', {
+        id: 'ta' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+        title: 'Реализовать идею: ' + i.title, desc: i.desc || '', author: me.id, assignee: to, assignees: [to], status: 'todo', priority: 'Обычный', due: '',
+        createdAt: now, comments: [{ by: me.id, at: now, text: 'создал(а) задачу при согласовании идеи', kind: 'log' }], returns: 0, link: { type: 'idea', id: i.id, title: i.title }
+      }, { quiet: true });
+      flash('Идея согласована. Создана задача для ' + (author?.name || me.name) + ': срок и детали можно поправить на вкладке «Задачи»');
+    }
+  };
   const canEdit = isAdmin || i.authorId === me.id || (!i.authorId && i.author === me.name);
   return (
     <article className="card" style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -40,6 +54,7 @@ function Card({ i }) {
       {open && <div style={{ background: 'var(--chip)', borderRadius: 16, padding: '16px 18px', lineHeight: 1.6, whiteSpace: 'pre-line' }}>{i.desc}</div>}
       {i.status === 'no' && <div style={{ background: '#FEF3F2', color: '#912018', borderRadius: 14, padding: '12px 16px' }}><b>Причина отказа:</b> {i.reason}{i.decidedBy && <span style={{ opacity: .75 }}> — {i.decidedBy}, {i.decidedAt}</span>}</div>}
       {i.status === 'yes' && <div style={{ background: '#ECFDF3', color: '#05603A', borderRadius: 14, padding: '12px 16px', fontWeight: 700 }}>Согласовано — можно брать в работу{i.decidedBy && <span style={{ fontWeight: 500 }}> · {i.decidedBy}, {i.decidedAt}</span>}</div>}
+      {(i.status === 'yes' || data.tasks.some(t => t.link?.type === 'idea' && t.link.id === i.id)) && <LinkedTasks type="idea" id={i.id} title={i.title} />}
       {rej && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }} className="field">
           <label className="lbl" htmlFor={'r' + i.id}>Причина отказа</label>
@@ -78,12 +93,17 @@ export default function Ideas() {
   const F = [['all', 'Все идеи', ideas.length, 'bulb', '#475467'], ['wait', 'Ожидают решения', cnt('wait'), 'clock', '#F79009'], ['yes', 'Согласовано', cnt('yes'), 'thumb', '#12B76A'], ['no', 'Отказано', cnt('no'), 'alert', '#F04438']];
   // новые сверху
   const list = ideas.filter(x => flt === 'all' || x.status === flt).slice().sort((a, b) => (b.order || 0) - (a.order || 0));
+  const [busy, setBusy] = useState(false);
+  const [draftId, setDraftId] = useState(() => 'id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
   const ok = fm.title.trim() && fm.desc.trim();
   const submit = async e => {
     e.preventDefault();
-    if (!ok) return;
-    await save('ideas', { cat: fm.cat, title: fm.title.trim(), author: me.name, authorId: me.id, date: today(), status: 'wait', reason: '', desc: fm.desc.trim() });
+    if (!ok || busy) return;
+    setBusy(true);
+    await save('ideas', { id: draftId, cat: fm.cat, title: fm.title.trim(), author: me.name, authorId: me.id, date: today(), status: 'wait', reason: '', desc: fm.desc.trim() });
     setFm(f => ({ ...f, title: '', desc: '' }));
+    setDraftId('id' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    setBusy(false);
     setFlt('all');
   };
   const set = k => e => setFm(f => ({ ...f, [k]: e.target.value }));
@@ -111,7 +131,7 @@ export default function Ideas() {
           <div className="field"><label className="lbl" htmlFor="f-cat">Тема</label><select id="f-cat" value={fm.cat} onChange={set('cat')}>{Object.keys(CAT).map(c => <option key={c}>{c}</option>)}</select></div>
           <div className="field"><label className="lbl" htmlFor="f-title">Заголовок</label><input id="f-title" value={fm.title} onChange={set('title')} placeholder="Коротко, в одну строку" /></div>
           <div className="field"><label className="lbl" htmlFor="f-desc">Подробное описание</label><textarea id="f-desc" rows={6} value={fm.desc} onChange={set('desc')} placeholder="Что предлагаете, зачем и как это сделать. Видно по кнопке «Подробнее»" /></div>
-          <button className="btn" disabled={!ok} style={{ minHeight: 50, fontSize: 16 }}>Отправить на согласование</button>
+          <button className="btn" disabled={!ok || busy} style={{ minHeight: 50, fontSize: 16 }}>{busy ? 'Отправляю…' : 'Отправить на согласование'}</button>
           <p className="small muted">Новая идея появится вверху списка со статусом «Ожидает решения».</p>
         </form>
       </section>

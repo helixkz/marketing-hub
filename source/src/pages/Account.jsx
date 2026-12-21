@@ -1,19 +1,118 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ROLES, SHARED, useData } from '../store';
 import { Pill } from '../ui';
 import { stats } from './Analytics';
-import { Person } from './Tasks';
+import { PersonPic } from './Tasks';
+import { hasAssignee } from '../tasklib';
+import { hasDataImg } from '../imgstore';
+
+// Квадратная аватарка 256×256, обрезка по центру
+function shrinkSquare(file, size = 256) {
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const im = new Image();
+      im.onload = () => {
+        const k = Math.min(im.width, im.height);
+        const c = document.createElement('canvas'); c.width = c.height = size;
+        c.getContext('2d').drawImage(im, (im.width - k) / 2, (im.height - k) / 2, k, k, 0, 0, size, size);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = rej; im.src = r.result;
+    };
+    r.onerror = rej; r.readAsDataURL(file);
+  });
+}
+
+const BOT = () => ((window.HUB_CONFIG || {}).telegramBot || '').replace(/^@/, '').trim();
+const newCode = () => Array.from(crypto.getRandomValues(new Uint8Array(10)), b => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('');
+
+function TelegramCard({ me, saveProfile }) {
+  const bot = BOT();
+  return (
+    <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2 style={{ fontSize: 19, fontWeight: 800 }}>Уведомления в Telegram</h2>
+      {me.tgChat ? (
+        <>
+          <div><Pill bg="#DCFAE6" fg="#05603A">Подключено</Pill></div>
+          <p className="muted" style={{ lineHeight: 1.55 }}>Бот пришлёт сообщение, когда вам поставили задачу, когда завтра срок или задача просрочена, когда вернули на доработку или приняли. По понедельникам в 9:00 приходит сводка на неделю.</p>
+          <button className="btn ghost sm" style={{ alignSelf: 'flex-start' }} onClick={() => saveProfile({ tgChat: '', tgCode: '' })}>Отключить</button>
+        </>
+      ) : !bot ? (
+        <p className="muted" style={{ lineHeight: 1.55 }}>Бот ещё не подключён: администратор должен вписать имя бота в <b>telegramBot</b> в config.js.</p>
+      ) : me.tgCode ? (
+        <>
+          <p className="muted" style={{ lineHeight: 1.55 }}>Откройте бота и нажмите <b>Start</b> (или «Запустить»). Страница сама покажет, что всё подключилось.</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <a className="btn" href={`https://t.me/${bot}?start=${me.tgCode}`} target="_blank" rel="noreferrer">Открыть бота в Telegram</a>
+            <button className="btn ghost" onClick={() => saveProfile({ tgCode: '' })}>Отмена</button>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="muted" style={{ lineHeight: 1.55 }}>Получайте в Telegram сообщения о новых задачах и сроках, чтобы ничего не пропускать. Подключение занимает 10 секунд.</p>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={() => saveProfile({ tgCode: newCode() })}>Подключить Telegram</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function ImagesCard({ data, migrateImages, flash }) {
+  const [busy, setBusy] = useState(false);
+  const embedded = Object.values(data).flat().filter(x => x && typeof x === 'object' && !Array.isArray(x) && x.id !== undefined && hasDataImg(x)).length;
+  return (
+    <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2 style={{ fontSize: 19, fontWeight: 800 }}>Картинки в хранилище</h2>
+      {embedded === 0 ? <div><Pill bg="#DCFAE6" fg="#05603A">Все картинки в хранилище</Pill></div> : (
+        <>
+          <p className="muted" style={{ lineHeight: 1.55 }}>Картинок, лежащих внутри базы: записей {embedded}. Они увеличивают трафик при каждом входе. Перенос в хранилище делается один раз и безопасен: картинка просто получает ссылку.</p>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} disabled={busy} onClick={async () => { setBusy(true); const r = await migrateImages(); setBusy(false); flash(r.error ? 'Не получилось: ' + r.error + '. Выполнили supabase-storage.sql? (README, раздел 8)' : 'Перенесено записей: ' + r.moved); }}>{busy ? 'Переношу…' : 'Перенести в хранилище'}</button>
+        </>
+      )}
+    </section>
+  );
+}
+
+function InstallCard() {
+  const [ev, setEv] = useState(() => window.__installPrompt || null);
+  const [done, setDone] = useState(() => window.matchMedia?.('(display-mode: standalone)').matches || navigator.standalone === true);
+  useEffect(() => { const h = () => setEv(window.__installPrompt); window.addEventListener('hub-install-ready', h); return () => window.removeEventListener('hub-install-ready', h); }, []);
+  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+  return (
+    <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+      <h2 style={{ fontSize: 19, fontWeight: 800 }}>Установить как приложение</h2>
+      {done ? <div><Pill bg="#DCFAE6" fg="#05603A">Уже установлено</Pill></div> : ev ? (
+        <>
+          <p className="muted" style={{ lineHeight: 1.55 }}>Иконка появится на рабочем столе или в списке приложений, хаб откроется в один клик, без адресной строки.</p>
+          <button className="btn" style={{ alignSelf: 'flex-start' }} onClick={async () => { ev.prompt(); const r = await ev.userChoice; window.__installPrompt = null; setEv(null); if (r.outcome === 'accepted') setDone(true); }}>Установить</button>
+        </>
+      ) : ios ? (
+        <p className="muted" style={{ lineHeight: 1.55 }}>На iPhone откройте сайт в Safari, нажмите «Поделиться» и выберите «На экран Домой».</p>
+      ) : (
+        <p className="muted" style={{ lineHeight: 1.55 }}>В Chrome или Edge: меню браузера (три точки) → «Установить приложение» или значок установки справа в адресной строке. На Android — «Добавить на главный экран». Работает на сайте по https (GitHub Pages).</p>
+      )}
+    </section>
+  );
+}
 
 export default function Account() {
-  const { me, isAdmin, save, auth, data, flash } = useData();
+  const { me, isAdmin, save, auth, data, flash, migrateImages } = useData();
   const [v, setV] = useState({ name: me.name, role: me.role });
   const [pw, setPw] = useState('');
-  const s = stats(data.tasks.filter(t => t.assignee === me.id));
+  const s = stats(data.tasks.filter(t => hasAssignee(t, me.id)));
+  const saveProfile = patch => save('profiles', { ...data.profiles.find(p => p.id === me.id), id: me.id, email: me.email, name: me.name, role: me.role, ...patch });
   return (
     <main className="page" style={{ maxWidth: 760 }}>
       <div className="head"><h1>Личный кабинет</h1></div>
       <section className="card pad" style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
-        <Person p={me} size={64} name={false} />
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8 }}>
+          <PersonPic p={me} size={88} />
+          <div style={{ display: 'flex', gap: 6 }}>
+            <label className="btn ghost sm" style={{ cursor: 'pointer' }}>{me.avatar ? 'Сменить фото' : 'Загрузить фото'}<input type="file" accept="image/*" hidden onChange={async e => { const f = e.target.files[0]; if (!f) return; const url = await shrinkSquare(f); await saveProfile({ avatar: url }); e.target.value = ''; }} /></label>
+            {me.avatar && <button className="btn ghost sm" onClick={() => saveProfile({ avatar: '' })} aria-label="Убрать фото">×</button>}
+          </div>
+        </div>
         <div style={{ flex: 1, minWidth: 200 }}>
           <div style={{ fontSize: 22, fontWeight: 800 }}>{me.name}</div>
           <div className="muted">{me.role}{me.email ? ' · ' + me.email : ''}</div>
@@ -25,7 +124,10 @@ export default function Account() {
           <div key={l} className="card" style={{ padding: 16 }}><div style={{ fontSize: 28, fontWeight: 800 }}>{n}</div><div className="small muted" style={{ fontWeight: 700 }}>{l}</div></div>
         ))}
       </section>
-      <form className="card pad form" onSubmit={async e => { e.preventDefault(); await save('profiles', { ...data.profiles.find(p => p.id === me.id), id: me.id, email: me.email, name: v.name.trim(), role: v.role }); }}>
+      {SHARED && <TelegramCard me={data.profiles.find(p => p.id === me.id) || me} saveProfile={saveProfile} />}
+      <InstallCard />
+      {SHARED && isAdmin && <ImagesCard data={data} migrateImages={migrateImages} flash={flash} />}
+      <form className="card pad form" onSubmit={async e => { e.preventDefault(); await saveProfile({ name: v.name.trim(), role: v.role }); }}>
         <h2 style={{ fontSize: 19, fontWeight: 800, marginBottom: 14 }}>Профиль</h2>
         <div className="fields">
           <div className="field half"><label className="lbl" htmlFor="a-n">Имя</label><input id="a-n" value={v.name} onChange={e => setV(o => ({ ...o, name: e.target.value }))} /></div>

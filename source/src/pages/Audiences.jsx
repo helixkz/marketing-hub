@@ -147,7 +147,7 @@ export function Segments() {
           return (
             <Link key={s.id} to={'/audiences/' + s.id} className="card lift" style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
               <div style={{ position: 'relative', height: 300, background: '#E9EDF2' }}>
-                {s.img && <img src={s.img} alt={s.full} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 14%' }} />}
+                {s.img && <img loading="lazy" decoding="async" src={s.img} alt={s.full} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 14%' }} />}
                 <Pill bg={st.bg} fg={st.fg} style={{ position: 'absolute', top: 14, left: 14 }}>{s.conf ? 'Подтверждён' : 'Гипотеза'}</Pill>
                 <span style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 6, background: s.color }} />
               </div>
@@ -239,7 +239,7 @@ export function Profile() {
       </div>
       <section className="row-flex" style={{ alignItems: 'stretch' }}>
         <div style={{ flex: '1 1 280px', maxWidth: 360, borderRadius: 24, overflow: 'hidden', background: s.tint || tint(s.color), minHeight: 380, position: 'relative' }}>
-          {s.img && <img src={s.img} alt={s.persona || s.full} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 10%', position: 'absolute', inset: 0 }} />}
+          {s.img && <img loading="lazy" decoding="async" src={s.img} alt={s.persona || s.full} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center 10%', position: 'absolute', inset: 0 }} />}
         </div>
         <div style={{ flex: '999 1 520px', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div className="card pad" style={{ padding: 28 }}>

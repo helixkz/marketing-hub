@@ -20,7 +20,7 @@ export const Pill = ({ bg = 'var(--chip)', fg = 'var(--sub)', dot, children, sty
 
 export const Avatar = ({ seg, size = 44, ring = 2 }) => (
   <span className="ava" style={{ width: size, height: size, boxShadow: `0 0 0 ${ring}px ${seg?.color || '#98A2B3'}` }}>
-    {seg?.img ? <img src={seg.img} alt="" /> : <b>{(seg?.name || '?')[0]}</b>}
+    {seg?.img ? <img loading="lazy" decoding="async" src={seg.img} alt="" /> : <b>{(seg?.name || '?')[0]}</b>}
   </span>
 );
 
@@ -61,7 +61,7 @@ export function Modal({ title, onClose, children, wide }) {
 }
 
 // Уменьшаем картинку перед сохранением в базу
-function shrink(file, max = 900) {
+export function shrink(file, max = 900) {
   return new Promise((res, rej) => {
     const r = new FileReader();
     r.onload = () => {
@@ -167,7 +167,7 @@ function RowsField({ f, rows, set }) {
 }
 
 // Универсальная форма редактирования записи
-export function EditModal({ title, schema, value, onSave, onDelete, onClose, wide }) {
+export function EditModal({ title, schema, value, onSave, onDelete, onClose, wide, extra }) {
   const [v, setV] = useState(() => ({ ...value }));
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
@@ -197,6 +197,7 @@ export function EditModal({ title, schema, value, onSave, onDelete, onClose, wid
           <button className="btn" disabled={busy || missing.length > 0}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
         </div>
       </form>
+      {extra}
     </Modal>
   );
 }

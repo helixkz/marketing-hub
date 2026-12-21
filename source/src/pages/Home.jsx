@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useData } from '../store';
 import { Avatar, Ic, useOutside } from '../ui';
-import { byUrgency, isOverdue } from '../tasklib';
+import { byUrgency, hasAssignee, isOverdue } from '../tasklib';
 import { TaskCard, useTaskModals } from './Tasks';
 import { stats } from './Analytics';
 
@@ -40,7 +40,7 @@ export default function Home() {
     return out.slice(0, 30);
   }, [q, data]);
 
-  const mine = data.tasks.filter(t => t.assignee === me.id && t.status !== 'done').sort(byUrgency);
+  const mine = data.tasks.filter(t => hasAssignee(t, me.id) && t.status !== 'done').sort(byUrgency);
   const toReview = isAdmin ? data.tasks.filter(t => t.status === 'review') : [];
   const ideasWait = isAdmin ? data.ideas.filter(i => i.status === 'wait') : [];
   const st = stats(data.tasks, new Date(Date.now() - 30 * 864e5));

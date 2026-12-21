@@ -97,7 +97,7 @@ main.page{max-width:1320px;margin:0 auto;padding:32px 32px 64px;display:flex;fle
 .form-foot{display:flex;gap:8px;align-items:center;margin-top:20px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:16px}
 .del-confirm{display:inline-flex;gap:8px;align-items:center;font-weight:700;color:#D92D20;flex-wrap:wrap}
 
-.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:var(--on);color:var(--onT);padding:12px 20px;border-radius:999px;font-weight:800;z-index:200;box-shadow:var(--shadow)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);max-width:min(640px,92vw);text-align:center;border-radius:18px!important;background:var(--on);color:var(--onT);padding:12px 20px;border-radius:999px;font-weight:800;z-index:200;box-shadow:var(--shadow)}
 .banner{max-width:1320px;margin:16px auto 0;padding:0 32px}
 .banner > div{border-radius:16px;padding:12px 16px;font-size:14px;font-weight:600}
 
@@ -131,7 +131,7 @@ main.page{max-width:1320px;margin:0 auto;padding:32px 32px 64px;display:flex;fle
 .top-right{display:flex;align-items:center;gap:10px;margin-left:auto}
 .badge{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:#F04438;color:#fff;font-size:11.5px;font-weight:800;font-style:normal}
 .me{position:relative;display:block}
-.me > span{width:44px;height:44px;border-radius:50%;color:#fff;font-weight:800;display:grid;place-items:center;font-size:15px}
+.me > span,.me > img{width:44px;height:44px;border-radius:50%}
 .quick{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .quick button{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:14px;cursor:pointer;text-align:left;min-width:130px}
 .quick b{font-size:14px;line-height:1.2}
@@ -173,4 +173,29 @@ main.page{max-width:1320px;margin:0 auto;padding:32px 32px 64px;display:flex;fle
   .banner{padding:0 14px}
   .toast{bottom:16px;width:max-content;max-width:90vw}
   .filter{height:36px;font-size:13px;padding:0 12px}
+}
+
+/* Календарь задач */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.cal-h{font-size:12px;font-weight:800;color:var(--mute);text-align:center;padding:4px 0}
+.cal-d{min-height:108px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;display:flex;flex-direction:column;gap:4px;text-align:left;cursor:pointer;color:inherit;min-width:0}
+.cal-d.out{opacity:.45}
+.cal-d.we{background:var(--chip)}
+.cal-d.sel{border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+.cal-d .n{font-weight:800;font-size:13px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;flex:none}
+.cal-d.today .n{background:var(--on);color:var(--onT)}
+.cal-list{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cal-chip{display:flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:700;padding:3px 6px;border-radius:8px;background:var(--chip);border:0;cursor:pointer;min-width:0;text-align:left;color:inherit}
+.cal-d.we .cal-chip{background:var(--card)}
+.cal-chip i{width:8px;height:8px;border-radius:50%;flex:none}
+.cal-chip .t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.cal-more{font-size:11px;font-weight:800;color:var(--mute);padding-left:4px}
+@media (max-width:640px){
+  .cal{gap:3px}
+  .cal-d{min-height:58px;padding:4px;border-radius:10px;gap:2px}
+  .cal-list{flex-direction:row;flex-wrap:wrap;gap:3px}
+  .cal-chip{padding:0;background:none!important;min-width:0}
+  .cal-chip .t{display:none}
+  .cal-chip i{width:10px;height:10px}
+  .cal-more{padding:0;font-size:10px}
 }

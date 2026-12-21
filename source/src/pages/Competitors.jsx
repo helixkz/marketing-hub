@@ -29,7 +29,7 @@ const host = u => (u || '').replace(/^https?:\/\//, '').replace(/\/$/, '');
 
 const Logo = ({ src, name, h = 40 }) => (
   <span style={{ background: '#fff', borderRadius: 12, border: '1px solid #E4E7EC', height: h + 22, display: 'grid', placeItems: 'center', padding: '0 12px' }}>
-    {src ? <img src={src} alt={name} style={{ maxHeight: h, maxWidth: '100%', objectFit: 'contain' }} /> : <b style={{ color: '#101828' }}>{name}</b>}
+    {src ? <img loading="lazy" decoding="async" src={src} alt={name} style={{ maxHeight: h, maxWidth: '100%', objectFit: 'contain' }} /> : <b style={{ color: '#101828' }}>{name}</b>}
   </span>
 );
 

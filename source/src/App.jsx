@@ -5,6 +5,7 @@ import Auth, { NewPassword } from './pages/Auth';
 import Home from './pages/Home';
 import Tasks from './pages/Tasks';
 import Analytics from './pages/Analytics';
+import Calendar from './pages/Calendar';
 import Account from './pages/Account';
 import { Brainmap, Segments, Compare, Profile } from './pages/Audiences';
 import { Matrix, Hooks } from './pages/Content';
@@ -12,7 +13,9 @@ import Creatives from './pages/Creatives';
 import Competitors from './pages/Competitors';
 import Offers from './pages/Offers';
 import Ideas from './pages/Ideas';
-import { colorOf, initials } from './tasklib';
+import Team from './pages/Team';
+import { PersonPic } from './pages/Tasks';
+import { hasAssignee } from './tasklib';
 
 const NAV = [
   ['/', 'Главная', p => p === '/'],
@@ -51,9 +54,9 @@ export default function App() {
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('hub-theme', dark ? 'dark' : 'light'); }, [dark]);
   useEffect(() => { window.scrollTo(0, 0); }, [pathname]);
   const reviewN = isAdmin && data ? data.tasks.filter(t => t.status === 'review').length + data.ideas.filter(i => i.status === 'wait').length : 0;
-  const myOpen = me && data ? data.tasks.filter(t => t.assignee === me.id && (t.status === 'todo' || t.status === 'progress')).length : 0;
+  const myOpen = me && data ? data.tasks.filter(t => hasAssignee(t, me.id) && (t.status === 'todo' || t.status === 'progress')).length : 0;
 
-  const theme = <button className="round" aria-label="Сменить тему" onClick={() => setDark(d => !d)}><img src="img/icons/moon.svg" alt="" /></button>;
+  const theme = <button className="round" aria-label="Сменить тему" onClick={() => setDark(d => !d)}><img src={dark ? 'img/icons/sun.svg' : 'img/icons/moon.svg'} alt="" /></button>;
   if (recovery) return <NewPassword />;
   if (authUser === undefined) return <div className="empty" style={{ margin: 60 }}>Загрузка…</div>;
   if (error && !data) return <main className="page"><div className="banner" style={{ padding: 0 }}><div style={{ background: '#FEE4E2', color: '#912018' }}>{error}</div></div></main>;
@@ -66,7 +69,7 @@ export default function App() {
         <div className="top-in">
           <NavLink to="/" className="logo" aria-label="Helix — на главную"><img src="img/logo.png" alt="" /></NavLink>
           <nav className="nav" aria-label="Разделы">
-            {NAV.map(([to, label, act]) => (
+            {(isAdmin ? [...NAV.slice(0, 2), ['/team', 'Команда', p => p.startsWith('/team')], ...NAV.slice(2)] : NAV).map(([to, label, act]) => (
               <NavLink key={to} to={to} className={() => (act(pathname) ? 'active' : '')}>
                 {label}
                 {to === '/tasks' && myOpen > 0 && <span className="badge">{myOpen}</span>}
@@ -78,7 +81,7 @@ export default function App() {
             {!SHARED && <span className="mode" style={{ background: '#FEF0C7', color: '#93370D' }} title="Данные хранятся только в этом браузере">Демо</span>}
             {theme}
             <NavLink to="/me" className="me" aria-label="Личный кабинет" title={me.name + ' · ' + me.role}>
-              <span style={{ background: colorOf(me.id) }}>{initials(me.name)}</span>
+              <PersonPic p={me} size={44} />
               {reviewN > 0 && <i className="badge" style={{ position: 'absolute', top: -4, right: -4 }}>{reviewN}</i>}
             </NavLink>
           </div>
@@ -94,7 +97,9 @@ export default function App() {
         <Route path="/" element={<Home />} />
         <Route path="/tasks" element={<Tasks />} />
         <Route path="/tasks/analytics" element={<Analytics />} />
+        <Route path="/tasks/calendar" element={<Calendar />} />
         <Route path="/me" element={<Account />} />
+        <Route path="/team" element={<Team />} />
         <Route path="/audiences/map" element={<Brainmap />} />
         <Route path="/audiences/segments" element={<Segments />} />
         <Route path="/audiences/compare" element={<Compare />} />

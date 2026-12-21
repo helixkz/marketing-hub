@@ -21,6 +21,13 @@ class Boundary extends React.Component {
   }
 }
 
+// Браузер предлагает установку один раз и рано — запоминаем, кнопка «Установить» будет в личном кабинете
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); window.__installPrompt = e; window.dispatchEvent(new Event('hub-install-ready')); });
+// Установка как приложение: сервис-воркер работает только по https (GitHub Pages) и на localhost
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(() => {}));
+}
+
 createRoot(document.getElementById('root')).render(
   <Boundary>
   <HashRouter>

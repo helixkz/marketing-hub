@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import PromoFeed from './PromoFeed';
 import { useData } from '../store';
 import { Avatar, EditModal, Empty, Ic, Pill, useEditor } from '../ui';
+import { LinkedTasks } from './Tasks';
 
 export const TYPES = { 'Акция': ['#FEE4E2', '#912018'], 'Лояльность': ['#EBE9FE', '#4A1FB8'], 'Услуга': ['#D1E9FF', '#194185'], 'Комплекс': ['#F2F4F7', '#344054'] };
 const SCHEMA = [
@@ -57,7 +58,7 @@ export default function Offers() {
       </section>
       <PromoFeed title="Акции на сайтах: Helix и конкуренты" />
       <p className="note">Нажмите на карточку, чтобы изменить или удалить оффер. Сюда добавляем только реальные предложения Helix — идеи новых акций идут в раздел «Идеи».</p>
-      {ed.item && <EditModal title={ed.item.id ? 'Оффер' : 'Новый оффер'} value={ed.item} schema={SCHEMA} onSave={ed.save} onDelete={ed.del} onClose={ed.close} />}
+      {ed.item && <EditModal title={ed.item.id ? 'Оффер' : 'Новый оффер'} value={ed.item} schema={SCHEMA} onSave={ed.save} onDelete={ed.del} onClose={ed.close} extra={ed.item.id ? <LinkedTasks type="offer" id={ed.item.id} title={ed.item.t} /> : null} />}
     </main>
   );
 }

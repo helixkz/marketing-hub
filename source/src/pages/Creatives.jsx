@@ -4,6 +4,7 @@ import { useData } from '../store';
 import { Tabs, CON_TABS } from '../tabs';
 import { EditBtn, EditModal, Empty, Ic, Pill, useEditor } from '../ui';
 import CreativeReport from './CreativeReport';
+import { LinkedTasks } from './Tasks';
 
 const SCHEMA = [
   { key: 'name', label: 'Название креатива', req: true },
@@ -83,7 +84,7 @@ export default function Creatives() {
               return (
                 <button key={r.id} onClick={() => setSp({ c: r.id })} style={{ display: 'grid', gridTemplateColumns: '34px 44px minmax(0,1fr) 70px', gap: 12, alignItems: 'center', padding: '8px 10px', borderRadius: 16, border: `2px solid ${on ? 'var(--ink)' : 'transparent'}`, background: on ? 'var(--chip)' : 'transparent', cursor: 'pointer', textAlign: 'left' }}>
                   <span style={{ width: 30, height: 30, borderRadius: '50%', background: rc(n), color: '#fff', fontWeight: 800, fontSize: 13, display: 'grid', placeItems: 'center' }}>{n}</span>
-                  <span style={{ width: 44, height: 56, borderRadius: 8, overflow: 'hidden', background: '#D0D5DD', display: 'grid', placeItems: 'center', fontSize: 10, color: '#344054', fontWeight: 700 }}>{r.img ? <img src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'нет фото'}</span>
+                  <span style={{ width: 44, height: 56, borderRadius: 8, overflow: 'hidden', background: '#D0D5DD', display: 'grid', placeItems: 'center', fontSize: 10, color: '#344054', fontWeight: 700 }}>{r.img ? <img loading="lazy" decoding="async" src={r.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'нет фото'}</span>
                   <span style={{ minWidth: 0, display: 'flex', flexDirection: 'column', gap: 6 }}>
                     <b style={{ fontSize: 14.5, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{r.name}</b>
                     <span style={{ height: 12, background: 'var(--chip)', borderRadius: 6, overflow: 'hidden' }}><span style={{ display: 'block', height: '100%', width: Math.round(r.cpa / max * 100) + '%', background: n === 1 ? '#12B76A' : n <= 3 ? '#32D583' : '#98A2B3', borderRadius: 6 }} /></span>
@@ -101,12 +102,13 @@ export default function Creatives() {
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><Pill bg={rc(rankOf(sel.id))} fg="#fff">№ {rankOf(sel.id)}</Pill>{sel.topic && <Pill>{sel.topic}</Pill>}<Pill>{sel.format}</Pill></div>
             <b style={{ fontSize: 21, lineHeight: 1.25 }}>{sel.name}</b>
             <div style={{ borderRadius: 18, overflow: 'hidden', background: '#E4E7EC', height: 420, display: 'grid', placeItems: 'center' }}>
-              {sel.img ? <img src={sel.img} alt={sel.name} style={{ maxHeight: 420, objectFit: 'contain' }} /> : sel.link ? <a href={sel.link} target="_blank" rel="noreferrer" style={{ fontWeight: 800, color: '#344054', textAlign: 'center', padding: 20 }}>Картинки нет.<br />Открыть креатив ↗</a> : <span style={{ color: '#344054', fontWeight: 700 }}>Нет картинки</span>}
+              {sel.img ? <img loading="lazy" decoding="async" src={sel.img} alt={sel.name} style={{ maxHeight: 420, objectFit: 'contain' }} /> : sel.link ? <a href={sel.link} target="_blank" rel="noreferrer" style={{ fontWeight: 800, color: '#344054', textAlign: 'center', padding: 20 }}>Картинки нет.<br />Открыть креатив ↗</a> : <span style={{ color: '#344054', fontWeight: 700 }}>Нет картинки</span>}
             </div>
             <div className="grid" style={{ gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               {[['Цена переписки', money(sel.cpa)], ['Переписки', sel.conv], ['Расход', '$' + sel.spend], ['CTR', sel.ctr || '—']].map(([k, v]) => <div key={k} style={{ background: 'var(--chip)', borderRadius: 14, padding: '10px 12px' }}><div className="small muted" style={{ fontWeight: 700 }}>{k}</div><b style={{ fontSize: 18 }}>{v}</b></div>)}
             </div>
             {sel.note && <p className="small muted">{sel.note}</p>}
+            <LinkedTasks type="creative" id={sel.id} title={sel.name} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}><EditBtn onClick={() => ed.open(sel)} />{sel.link && <a className="btn ghost" href={sel.link} target="_blank" rel="noreferrer">Открыть в Meta ↗</a>}</div>
           </aside>
         )}

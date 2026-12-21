@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useData } from '../store';
 import { Tabs, TASK_TABS } from '../tabs';
 import { Empty, Ic } from '../ui';
-import { STATUS, STATUS_ORDER, colorOf, daysBetween, isOverdue, onTime } from '../tasklib';
+import { STATUS, STATUS_ORDER, hasAssignee, colorOf, daysBetween, isOverdue, onTime } from '../tasklib';
 import { Person } from './Tasks';
 
 const fmtD = n => (n == null || isNaN(n) ? '—' : n < 1 ? '< 1 дн.' : n.toFixed(1).replace('.0', '') + ' дн.');
@@ -30,7 +30,7 @@ export default function Analytics() {
   const [per, setPer] = useState('30');
   const from = per === 'all' ? null : new Date(Date.now() - Number(per) * 864e5);
   const s = stats(data.tasks, from);
-  const people = data.profiles.map(p => ({ p, ...stats(data.tasks.filter(t => t.assignee === p.id), from), ideas: data.ideas.filter(i => i.authorId === p.id || i.author === p.name).length }))
+  const people = data.profiles.map(p => ({ p, ...stats(data.tasks.filter(t => hasAssignee(t, p.id)), from), ideas: data.ideas.filter(i => i.authorId === p.id || i.author === p.name).length }))
     .sort((a, b) => b.done - a.done || b.total - a.total);
   const maxDone = Math.max(1, ...people.map(x => x.total));
   // выполнено по неделям (8 недель)
@@ -96,10 +96,10 @@ export default function Analytics() {
           <h2 style={{ fontSize: 20, fontWeight: 800 }}>Выполнено по неделям</h2>
           <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 180, marginTop: 18 }}>
             {weeks.map((w, i) => (
-              <div key={i} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
+              <div key={i} style={{ flex: '1 1 0', minWidth: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, height: '100%', justifyContent: 'flex-end' }}>
                 <b className="small">{w.n || ''}</b>
                 <span style={{ width: '100%', maxWidth: 48, height: Math.max(4, w.n / wMax * 130), background: i === 7 ? '#12B76A' : '#A6F4C5', borderRadius: 8 }} />
-                <span style={{ fontSize: 11, color: 'var(--mute)', whiteSpace: 'nowrap' }}>{w.label}</span>
+                <span style={{ fontSize: 11, color: 'var(--mute)', whiteSpace: 'nowrap', maxWidth: '100%', overflow: 'hidden', textOverflow: 'clip' }}>{w.label}</span>
               </div>
             ))}
           </div>

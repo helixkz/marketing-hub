@@ -5,4 +5,4 @@ export function Tabs({ items }) {
 }
 export const AUD_TABS = [['/audiences/map', 'Брейнмап'], ['/audiences/segments', 'Сегменты'], ['/audiences/compare', 'Сравнение']];
 export const CON_TABS = [['/content/matrix', 'Матрица и воронка'], ['/content/hooks', 'Хуки'], ['/content/creatives', 'Лучшие креативы']];
-export const TASK_TABS = [['/tasks', 'Доска'], ['/tasks/analytics', 'Аналитика']];
+export const TASK_TABS = [['/tasks', 'Доска'], ['/tasks/calendar', 'Календарь'], ['/tasks/analytics', 'Аналитика']];

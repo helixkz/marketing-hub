@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { SHARED, supabase, useData } from '../store';
+import { SHARED, callFunction, useData } from '../store';
 import { Empty, Pill } from '../ui';
 
 const MONTHS = ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'];
@@ -13,7 +13,7 @@ function Row({ a, n, good, month }) {
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '28px 52px minmax(0,1fr) auto', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
       <span style={{ width: 26, height: 26, borderRadius: '50%', background: good ? '#079455' : '#D92D20', color: '#fff', fontWeight: 800, fontSize: 12, display: 'grid', placeItems: 'center' }}>{n}</span>
-      <span style={{ width: 52, height: 52, borderRadius: 10, overflow: 'hidden', background: '#D0D5DD', display: 'grid', placeItems: 'center', fontSize: 10, color: '#344054' }}>{a.img ? <img src={a.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'нет'}</span>
+      <span style={{ width: 52, height: 52, borderRadius: 10, overflow: 'hidden', background: '#D0D5DD', display: 'grid', placeItems: 'center', fontSize: 10, color: '#344054' }}>{a.img ? <img loading="lazy" decoding="async" src={a.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'нет'}</span>
       <span style={{ minWidth: 0 }}>
         <b style={{ display: 'block', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.name}>{a.name}</b>
         <span className="small muted">{a.conv} переп. · ${a.spend} · CTR {a.ctr || '—'}</span>
@@ -34,9 +34,9 @@ export default function CreativeReport() {
   const r = reports.find(x => x.id === sel) || reports[0];
   const run = async () => {
     setBusy(true);
-    const { data: res, error } = await supabase.functions.invoke('update-creatives', { body: { month: m } });
+    const { data: res, error } = await callFunction('update-creatives', { month: m });
     setBusy(false);
-    if (error || res?.error) flash('Не получилось: ' + (res?.error || error.message) + '. Функция update-creatives загружена? (README)');
+    if (error || res?.error) flash('Не получилось: ' + (res?.error || error));
     else { flash(`Готово: ${mLabel(res.month)}, объявлений ${res.ads}`); setSel(res.month); }
   };
   return (

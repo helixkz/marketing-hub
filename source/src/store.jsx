@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createClient } from '@supabase/supabase-js';
 import { SEED, SEED_VERSION } from './seed';
+import { dataUrlToBlob, externalize, hasDataImg } from './imgstore';
 
 // Где лежат данные:
 // — если в config.js заданы ключи Supabase, всё хранится в общей базе, вход по почте и паролю;
@@ -22,7 +23,39 @@ try { if (SHARED) sb = createClient(cleanUrl(cfg.supabaseUrl), String(cfg.supaba
 catch (e) { CFG_ERROR = 'Ошибка в config.js: ' + e.message + '. Проверьте адрес Supabase — он должен начинаться с https://'; }
 export const supabase = sb;
 
+// Вызов функции Supabase с понятным текстом ошибки
+export async function callFunction(name, body = {}) {
+  const { data, error } = await sb.functions.invoke(name, { body });
+  if (!error) return { data };
+  let detail = error.message;
+  try {
+    const res = error.context;
+    if (res && typeof res.status === 'number') {
+      const txt = await res.text();
+      let msg = txt;
+      try { const j = JSON.parse(txt); msg = j.error || j.message || j.msg || txt; } catch { /* не JSON */ }
+      detail = res.status === 401 ? 'код 401 — в Supabase у функции включена проверка Verify JWT with legacy secret, её нужно выключить (вкладка Details)'
+        : res.status === 404 ? 'код 404 — функция «' + name + '» не найдена, проверьте её имя в Edge Functions'
+        : 'код ' + res.status + (msg ? ': ' + String(msg).slice(0, 300) : '');
+    }
+  } catch { /* оставляем общее сообщение */ }
+  return { error: detail };
+}
+
 const TABLE = 'records';
+const BUCKET = 'hub-images';
+const upCache = new Map();   // одна и та же картинка не загружается дважды
+// Загружает картинку (data:-строку) в Storage и возвращает публичную ссылку
+async function uploadDataUrl(url) {
+  if (upCache.has(url)) return upCache.get(url);
+  const { type, bytes, ext } = dataUrlToBlob(url);
+  const path = `${new Date().toISOString().slice(0, 7)}/${crypto.randomUUID()}.${ext}`;
+  const { error } = await sb.storage.from(BUCKET).upload(path, bytes, { contentType: type, cacheControl: '31536000', upsert: false });
+  if (error) throw error;
+  const link = sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+  upCache.set(url, link);
+  return link;
+}
 const LS = 'helix-hub-data-v1';
 const LS_USER = 'hub-local-user';
 const COLLECTIONS = Object.keys(SEED);
@@ -59,7 +92,7 @@ export function DataProvider({ children }) {
   const dataRef = useRef(null);
   dataRef.current = data;
 
-  const flash = useCallback(msg => { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(''), 2600); }, []);
+  const flash = useCallback(msg => { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(''), Math.min(12000, 2600 + String(msg).length * 50)); }, []);
 
   // ——— Вход ———
   useEffect(() => {
@@ -153,14 +186,44 @@ export function DataProvider({ children }) {
     const order = item.order ?? (Math.max(0, ...list.map(x => x.order || 0)) + 1);
     const full = { ...item, id, order };
     apply(col, l => [...l.filter(x => x.id !== id), full]);
+    let out = full;
     if (SHARED) {
-      const { id: _i, ...rest } = full;
+      let { id: _i, ...rest } = full;
+      // картинки уходят в хранилище, в базе остаются только ссылки
+      if (hasDataImg(rest)) {
+        let failed = null;
+        rest = await externalize(rest, uploadDataUrl, e => { failed = e; });
+        if (failed) flash('Картинка осталась внутри базы: хранилище не настроено или недоступно (' + (failed.message || failed) + '). Инструкция — README, раздел 8.');
+        else { out = { ...rest, id }; apply(col, l => l.map(x => (x.id === id ? out : x))); }
+      }
       const { error: e } = await sb.from(TABLE).upsert({ collection: col, id, data: rest, updated_at: new Date().toISOString() });
       if (e) { flash('Не сохранилось: ' + e.message); return null; }
     }
     if (!quiet) flash('Сохранено');
-    return full;
+    return out;
   }, [apply, flash]);
+
+  // Перенос уже загруженных картинок из базы в хранилище (для директора). Возвращает { moved, left, error }
+  const migrateImages = useCallback(async () => {
+    if (!SHARED || !sb) return { moved: 0, left: 0 };
+    let moved = 0, left = 0, error = '';
+    for (const col of COLLECTIONS) {
+      for (const item of dataRef.current?.[col] || []) {
+        const { id, ...rest } = item;
+        if (!hasDataImg(rest)) continue;
+        let failed = null;
+        const next = await externalize(rest, uploadDataUrl, e => { failed = e; });
+        if (failed) { error = failed.message || String(failed); left++; break; }
+        const { error: e } = await sb.from(TABLE).upsert({ collection: col, id, data: next, updated_at: new Date().toISOString() });
+        if (e) { error = e.message; left++; break; }
+        apply(col, l => l.map(x => (x.id === id ? { ...next, id } : x)));
+        moved++;
+      }
+      if (error) break;
+    }
+    if (!error) COLLECTIONS.forEach(c => (dataRef.current?.[c] || []).forEach(({ id, ...r }) => { if (hasDataImg(r)) left++; }));
+    return { moved, left, error };
+  }, [apply]);
 
   const remove = useCallback(async (col, id) => {
     apply(col, l => l.filter(x => x.id !== id));
@@ -186,6 +249,15 @@ export function DataProvider({ children }) {
   }, [me, data, save]);
 
   const isAdmin = !!me && (SHARED && ADMIN_EMAILS.length ? ADMIN_EMAILS.includes((me.email || '').toLowerCase()) : me.role === DIRECTOR);
+
+  // Директор при входе один раз переносит старые встроенные картинки в хранилище (молча; если хранилище не настроено — ничего не меняется)
+  const migrated = useRef(false);
+  useEffect(() => {
+    if (!SHARED || !isAdmin || !data || migrated.current) return;
+    if (!COLLECTIONS.some(c => data[c].some(({ id, ...r }) => hasDataImg(r)))) return;
+    migrated.current = true;
+    migrateImages().then(r => { if (r.moved) flash('Картинки перенесены в хранилище: ' + r.moved + ' зап.'); else if (r.error) console.warn('Перенос картинок:', r.error); });
+  }, [isAdmin, data, migrateImages, flash]);
 
   const auth = useMemo(() => ({
     async signIn(email, password) {
@@ -221,8 +293,8 @@ export function DataProvider({ children }) {
 
   const resetDemo = useCallback(() => { localStorage.removeItem(LS); localStorage.removeItem(LS_USER); location.reload(); }, []);
 
-  const value = useMemo(() => ({ data, save, remove, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery, adminConfigured: ADMIN_EMAILS.length > 0 }),
-    [data, save, remove, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery]);
+  const value = useMemo(() => ({ data, save, remove, migrateImages, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery, adminConfigured: ADMIN_EMAILS.length > 0 }),
+    [data, save, remove, migrateImages, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
