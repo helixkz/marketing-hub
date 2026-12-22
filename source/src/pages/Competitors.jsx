@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import PromoFeed from './PromoFeed';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import { COMP_TABS, Tabs } from '../tabs';
 import { safeUrl } from '../tasklib';
 import { useData } from '../store';
 import { EditBtn, EditModal, Empty, Ic, Pill, fmtT, useEditor } from '../ui';
@@ -51,10 +52,7 @@ export default function Competitors() {
 
   return (
     <main className="page">
-      <div className="head">
-        <div><h1>Конкуренты</h1><p>Алматы · нажмите на карточку, чтобы открыть разбор</p></div>
-        <button className="btn" onClick={() => ed.open({ name: '', type: 'Лаборатория', color: '#475467', offers: [], strong: [], weak: [], chance: [], segments: [], channels: [] })}>+ Добавить</button>
-      </div>
+      <div className="head"><h1>Конкуренты</h1><div><button className="btn" onClick={() => ed.open({ name: '', type: 'Лаборатория', color: '#475467', offers: [], strong: [], weak: [], chance: [], segments: [], channels: [] })}>+ Добавить</button><Tabs items={COMP_TABS} /></div></div>
 
       <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
         {comps.map(c => (
@@ -119,6 +117,7 @@ export default function Competitors() {
             <span style={{ width: 150 }}><Logo src={cur.logo} name={cur.name} /></span>
             <div style={{ flex: 1, minWidth: 200 }}><h2 style={{ fontSize: 24, fontWeight: 700 }}>{cur.name}</h2><div className="muted">{cur.who}</div></div>
             {safeUrl(cur.site) && <a href={safeUrl(cur.site)} target="_blank" rel="noreferrer" className="small" style={{ fontWeight: 700 }}>{host(cur.site)} ↗</a>}
+            {data.compAds.some(a => a.comp === cur.id) && <Link className="btn ghost" to={'/competitors/ads?c=' + cur.id}>Их реклама</Link>}
             <EditBtn onClick={() => ed.open(cur)} />
           </div>
           {cur.positioning && <div style={{ marginTop: 16, background: 'var(--on)', color: 'var(--onT)', borderRadius: 18, padding: '16px 18px' }}><div className="small" style={{ fontWeight: 700, opacity: .7 }}>Позиционирование</div><div style={{ fontSize: 17, fontWeight: 700, marginTop: 4, lineHeight: 1.4 }}>{cur.positioning}</div></div>}

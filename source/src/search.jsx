@@ -27,6 +27,7 @@ function index(d) {
   d.tests.forEach(x => add(x.title, 'Тест · ' + x.status, 'flask', '#7A5AF8', '/content/tests?x=' + x.id, x.result, x.conclusion));
   d.hooks.forEach(x => add('Хук «' + x.name + '»: ' + x.ex, 'Хук', x.icon, x.color, '/content/hooks', x.formula, x.when));
   d.matrix.filter(x => x.ex).forEach(x => add(x.ex, 'Матрица контента', 'film', '#2E90FA', '/content/matrix?cell=' + x.id, x.hook));
+  d.compAds.forEach(x => add(x.title, 'Реклама конкурента', 'radar', '#F79009', '/competitors/ads?a=' + x.id, x.offer, x.how, x.us, x.prices, d.competitors.find(c => c.id === x.comp)?.name));
   d.competitors.forEach(x => add(x.name, 'Конкурент', 'radar', x.color, '/competitors?c=' + x.id, x.who, x.offers, x.strong, x.weak, x.chance));
   return out;
 }

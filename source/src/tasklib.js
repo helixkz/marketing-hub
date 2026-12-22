@@ -58,6 +58,7 @@ export const LINKS = {
   idea: { l: 'Идея', collection: 'ideas', to: x => '/ideas?i=' + x.id, title: x => x.title },
   creative: { l: 'Креатив', collection: 'creatives', to: x => '/content/creatives?c=' + x.id, title: x => x.name },
   test: { l: 'Тест', collection: 'tests', to: x => '/content/tests?x=' + x.id, title: x => x.title },
+  ad: { l: 'Реклама конкурента', collection: 'compAds', to: x => '/competitors/ads?a=' + x.id, title: x => x.title },
   plan: { l: 'Публикация', collection: 'plan', to: x => '/content/plan?p=' + x.id, title: x => x.title },
   offer: { l: 'Оффер', collection: 'offers', to: x => '/offers?o=' + x.id, title: x => x.t }
 };

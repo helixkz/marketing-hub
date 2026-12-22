@@ -15,6 +15,7 @@ import Offers from './pages/Offers';
 import Ideas from './pages/Ideas';
 import Team from './pages/Team';
 import Plan from './pages/Plan';
+import CompAds from './pages/CompAds';
 import Brief from './pages/Brief';
 import Tests from './pages/Tests';
 import { Shell } from './shell';
@@ -90,6 +91,7 @@ export default function App() {
         <Route path="/content/hooks" element={<Hooks />} />
         <Route path="/content/creatives" element={<Creatives />} />
         <Route path="/competitors" element={<Competitors />} />
+        <Route path="/competitors/ads" element={<CompAds />} />
         <Route path="/offers" element={<Offers />} />
         <Route path="/ideas" element={<Ideas />} />
         <Route path="*" element={<Navigate to="/" replace />} />

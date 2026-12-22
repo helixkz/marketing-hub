@@ -9,4 +9,5 @@ export function Tabs({ items }) {
 }
 export const AUD_TABS = [['/audiences/map', 'Брейнмап'], ['/audiences/segments', 'Сегменты'], ['/audiences/compare', 'Сравнение']];
 export const CON_TABS = [['/content/matrix', 'Матрица'], ['/content/plan', 'Контент-план'], ['/content/brief', 'Бриф'], ['/content/hooks', 'Хуки'], ['/content/creatives', 'Креативы'], ['/content/tests', 'Тесты']];
+export const COMP_TABS = [['/competitors', 'Разбор'], ['/competitors/ads', 'Реклама']];
 export const TASK_TABS = [['/tasks', 'Доска'], ['/tasks/calendar', 'Календарь'], ['/tasks/analytics', 'Аналитика']];

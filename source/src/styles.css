@@ -566,3 +566,26 @@ input[type=checkbox]{accent-color:var(--pri)}
 .ends a{display:flex;justify-content:space-between;gap:12px}
 .ends a:hover b{text-decoration:underline;text-underline-offset:3px}
 @media (max-width:760px){.cbox-tip{display:none}.tasks-f input{width:170px;font-size:16px}.ev{max-height:64vh}}
+
+/* ——— Реклама конкурентов ——— */
+.ads{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
+.ad{padding:0;overflow:hidden;text-align:left;cursor:pointer;display:flex;flex-direction:column}
+.ad-c{position:relative;display:grid;place-items:center;aspect-ratio:4/5;background:var(--chip);width:100%}
+.ad-c img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ad-n{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.72);color:#fff;border-radius:8px;padding:3px 8px;font-size:12.5px;font-weight:600}
+.ad-b{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1;width:100%}
+.ad-b b{line-height:1.35}
+.ad-v{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:22px;align-items:start}
+.ad-pic img{display:block;width:100%;border-radius:14px}
+.ad-nav{display:flex;align-items:center;justify-content:space-between;margin-top:10px;font-weight:600;color:var(--sub)}
+.ad-t{display:flex;flex-direction:column;gap:14px;line-height:1.55}
+.ad-t h3{font-size:22px;font-weight:700;line-height:1.25}
+.ad-us{background:var(--soft);border-radius:14px;padding:12px 14px}
+.ad-p{width:100%;border-collapse:collapse}
+.ad-p td{border-top:1px solid var(--line);padding:9px 0;vertical-align:top}
+.ad-p tr:first-child td{border-top:0}
+.ad-p td:last-child{text-align:right;white-space:nowrap;padding-left:12px}
+.ad-p s{color:var(--mute);font-size:13.5px}
+@media (max-width:760px){.ads{grid-template-columns:1fr 1fr;gap:10px}.ad-v{grid-template-columns:1fr}.ad-pic{max-width:340px;margin:0 auto}.ad-b{padding:10px 12px 12px}.ad-b b{font-size:14.5px}}
+
+.round{color:var(--priT)}
