@@ -1,0 +1,11 @@
+Обновление маркетинг-хаба Helix, 22.12.2026
+
+1. GitHub: Add file → Upload files, перетащите всё содержимое этой папки, Commit changes.
+   config.js в архиве нет: ваши ключи останутся на месте.
+2. Supabase → Edge Functions: замените код у notify и telegram-webhook
+   (файлы supabase/functions/notify/index.ts и supabase/functions/telegram-webhook/index.ts), Deploy.
+   Без этого уведомления о задачах не приходят. Секреты менять не нужно.
+3. Если функции update-creatives и update-promos уже загружены, замените и их код.
+4. Supabase → Authentication → Sign In / Providers: когда вся команда зарегистрирована,
+   выключите Allow new users to sign up.
+Подробности: README.md, раздел 11.

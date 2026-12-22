@@ -13,12 +13,12 @@ language plpgsql security definer set search_path = public, extensions as $$
 declare payload jsonb;
 begin
   if new.collection = 'tasks' then
-    payload := jsonb_build_object('type', tg_op, 'collection', 'tasks', 'record', new.data,
+    payload := jsonb_build_object('type', tg_op, 'collection', 'tasks', 'record', new.data || jsonb_build_object('id', new.id),
       'old', case when tg_op = 'UPDATE' then old.data else null end);
   elsif new.collection = 'ideas' then
     -- картинки идей в запрос не берём: они тяжёлые и для уведомления не нужны
     payload := jsonb_build_object('type', tg_op, 'collection', 'ideas',
-      'record', jsonb_build_object('id', new.data->'id', 'title', new.data->'title', 'author', new.data->'author', 'authorId', new.data->'authorId', 'status', new.data->'status', 'reason', new.data->'reason'),
+      'record', jsonb_build_object('id', new.id, 'title', new.data->'title', 'author', new.data->'author', 'authorId', new.data->'authorId', 'status', new.data->'status', 'reason', new.data->'reason'),
       'old', case when tg_op = 'UPDATE' then jsonb_build_object('status', old.data->'status') else null end);
   else
     return new;
