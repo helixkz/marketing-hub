@@ -100,7 +100,7 @@ function BackupCard({ data, restore, flash }) {
   );
 }
 
-const ACCENTS = [['', 'Синий', '#2C46E3'], ['violet', 'Фиолетовый', '#7336D6'], ['teal', 'Бирюзовый', '#0A7389'], ['graphite', 'Графит', '#2B3147']];
+const ACCENTS = [['', 'Зелёный Helix', '#00B868'], ['blue', 'Синий', '#2C46E3'], ['violet', 'Фиолетовый', '#7336D6'], ['teal', 'Бирюзовый', '#0A7389'], ['graphite', 'Графит', '#2B3147']];
 function LookCard() {
   const [a, setA] = useState(() => localStorage.getItem('hub-accent') || '');
   const set = k => { setA(k); localStorage.setItem('hub-accent', k); if (k) document.documentElement.dataset.accent = k; else delete document.documentElement.dataset.accent; };

@@ -56,7 +56,7 @@ export function Matrix() {
                 {stages.map(x => {
                   const c = cell(sg, x), on = sg.id === sid && x.id === stid;
                   return (
-                    <button key={x.id} onClick={() => setSp({ cell: sg.id + '-' + x.id })} style={{ textAlign: 'left', background: sg.tint || tint(sg.color), color: '#101828', border: `2px solid ${on ? '#2C46E3' : 'transparent'}`, borderRadius: 14, padding: '10px 12px', cursor: 'pointer', minHeight: 58 }}>
+                    <button key={x.id} onClick={() => setSp({ cell: sg.id + '-' + x.id })} style={{ textAlign: 'left', background: sg.tint || tint(sg.color), color: '#101828', border: `2px solid ${on ? 'var(--pri)' : 'transparent'}`, borderRadius: 14, padding: '10px 12px', cursor: 'pointer', minHeight: 58 }}>
                       <b style={{ fontSize: 13, display: 'block', overflowWrap: 'break-word' }}>{(c?.hook || '—').replace('Соцдоказательство', 'Соцдока\u00adзательство')}</b><span style={{ fontSize: 12, color: '#475467' }}>{x.format}</span>
                     </button>
                   );
