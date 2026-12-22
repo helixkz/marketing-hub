@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useData } from '../store';
 import { Tabs, TASK_TABS } from '../tabs';
 import { STATUS, byUrgency, hasAssignee, isOverdue } from '../tasklib';
@@ -12,10 +13,13 @@ const parse = k => new Date(k + 'T12:00:00');
 export default function Calendar() {
   const { data, me } = useData();
   const { openTask, newTask, modals } = useTaskModals();
+  const nav = useNavigate();
+  const [sp] = useSearchParams();
   const todayK = key(new Date());
-  const [cur, setCur] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
+  const from = /^\d{4}-\d{2}-\d{2}$/.test(sp.get('d') || '') ? sp.get('d') : todayK; // день, выбранный на главной
+  const [cur, setCur] = useState(() => { const d = parse(from); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const [scope, setScope] = useState('mine');
-  const [sel, setSel] = useState(todayK);
+  const [sel, setSel] = useState(from);
 
   const tasks = useMemo(() => data.tasks.filter(t => scope === 'all' || hasAssignee(t, me.id)), [data.tasks, scope, me.id]);
   const byDay = useMemo(() => {
@@ -24,6 +28,7 @@ export default function Calendar() {
     Object.values(m).forEach(l => l.sort(byUrgency));
     return m;
   }, [tasks]);
+  const posts = useMemo(() => { const m = {}; data.plan.filter(p => p.date && (scope === 'all' || !p.who || p.who === me.id)).forEach(p => { (m[p.date] = m[p.date] || []).push(p); }); return m; }, [data.plan, scope, me.id]);
   const undated = tasks.filter(t => !t.due && t.status !== 'done').sort(byUrgency);
 
   // сетка: с понедельника недели, где начинается месяц, до воскресенья недели, где он заканчивается
@@ -45,12 +50,12 @@ export default function Calendar() {
   return (
     <main className="page">
       <div className="head">
-        <div><h1>Календарь</h1><p>Сроки задач по дням. Нажмите на день, чтобы увидеть задачи или поставить новую.</p></div>
+        <div><h1>Календарь</h1><p>Сроки задач и публикации. Нажмите на день, чтобы увидеть подробности.</p></div>
         <Tabs items={TASK_TABS} />
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <button className="round" style={{ width: 40, height: 40 }} aria-label="Предыдущий месяц" onClick={() => shift(-1)}><b style={{ color: 'var(--onT)', fontSize: 18 }}>‹</b></button>
-        <h2 style={{ fontSize: 22, fontWeight: 800, minWidth: 190, textAlign: 'center', textTransform: 'capitalize' }}>{MONTHS[cur.getMonth()]} {cur.getFullYear()}</h2>
+        <h2 style={{ fontSize: 22, fontWeight: 700, minWidth: 190, textAlign: 'center', textTransform: 'capitalize' }}>{MONTHS[cur.getMonth()]} {cur.getFullYear()}</h2>
         <button className="round" style={{ width: 40, height: 40 }} aria-label="Следующий месяц" onClick={() => shift(1)}><b style={{ color: 'var(--onT)', fontSize: 18 }}>›</b></button>
         <button className="btn ghost sm" onClick={goToday}>Сегодня</button>
         <span style={{ flex: 1 }} />
@@ -61,9 +66,9 @@ export default function Calendar() {
         <div className="cal" role="grid" aria-label={'Календарь, ' + MONTHS[cur.getMonth()]}>
           {WD.map(w => <div key={w} className="cal-h">{w}</div>)}
           {days.map(d => {
-            const k = key(d), list = byDay[k] || [], out = d.getMonth() !== cur.getMonth(), we = d.getDay() === 0 || d.getDay() === 6;
+            const k = key(d), list = byDay[k] || [], pub = posts[k] || [], out = d.getMonth() !== cur.getMonth(), we = d.getDay() === 0 || d.getDay() === 6;
             return (
-              <div key={k} role="gridcell" tabIndex={0} aria-label={d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ', задач: ' + list.length}
+              <div key={k} role="gridcell" tabIndex={0} aria-label={d.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) + ', задач: ' + list.length + ', публикаций: ' + pub.length}
                 className={'cal-d' + (out ? ' out' : '') + (we ? ' we' : '') + (k === todayK ? ' today' : '') + (k === sel ? ' sel' : '')}
                 onClick={() => setSel(k)} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSel(k); } }}>
                 <span className="n">{d.getDate()}</span>
@@ -73,7 +78,8 @@ export default function Calendar() {
                       <i style={{ background: isOverdue(t) ? '#F04438' : STATUS[t.status]?.dot }} /><span className="t" style={t.status === 'done' ? { textDecoration: 'line-through' } : null}>{t.title}</span>
                     </button>
                   ))}
-                  {list.length > 3 && <span className="cal-more">+{list.length - 3}</span>}
+                  {pub.slice(0, 2).map(p => <button type="button" key={p.id} className="cal-chip pub" title={'Публикация: ' + p.title} onClick={e => { e.stopPropagation(); nav('/content/plan?p=' + p.id); }}><i /><span className="t">{p.title}</span></button>)}
+                  {list.length + pub.length > Math.min(3, list.length) + Math.min(2, pub.length) && <span className="cal-more">+{list.length + pub.length - Math.min(3, list.length) - Math.min(2, pub.length)}</span>}
                 </span>
               </div>
             );
@@ -83,23 +89,25 @@ export default function Calendar() {
       <div className="small muted" style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
         {Object.values(STATUS).map(s => <span key={s.l} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><i className="dot" style={{ background: s.dot }} />{s.l}</span>)}
         <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><i className="dot" style={{ background: '#F04438' }} />Просрочено</span>
+        <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}><i className="dot ring" />Публикация</span>
         <span style={{ marginLeft: 'auto' }}>В этом месяце со сроком: {monthCount}</span>
       </div>
 
       <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-          <h2 style={{ fontSize: 20, fontWeight: 800 }}>{selTitle}</h2>
-          <span className="muted small" style={{ fontWeight: 700 }}>{selList.length ? 'задач: ' + selList.length : 'свободно'}</span>
+          <h2 style={{ fontSize: 20, fontWeight: 700 }}>{selTitle}</h2>
+          <span className="muted small" style={{ fontWeight: 700 }}>{[selList.length && 'задач: ' + selList.length, (posts[sel] || []).length && 'публикаций: ' + posts[sel].length].filter(Boolean).join(', ') || 'свободно'}</span>
           <button className="btn sm" style={{ marginLeft: 'auto' }} onClick={() => newTask({ due: sel })}>+ Задача на этот день</button>
         </div>
         {selList.length > 0 && <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
           {selList.map(t => <TaskCard key={t.id} t={t} onOpen={openTask} compact />)}
         </div>}
+        {(posts[sel] || []).map(p => <Link key={p.id} to={'/content/plan?p=' + p.id} className="day-pub"><i className="dot ring" /><b>{p.title}</b><span className="small muted">{p.channel}, {p.status.toLowerCase()}</span></Link>)}
       </section>
 
       {undated.length > 0 && (
         <section className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 style={{ fontSize: 18, fontWeight: 800 }}>Без срока · {undated.length}</h2>
+          <h2 style={{ fontSize: 18, fontWeight: 700 }}>Без срока · {undated.length}</h2>
           <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 260px), 1fr))', gap: 10 }}>
             {undated.slice(0, 9).map(t => <TaskCard key={t.id} t={t} onOpen={openTask} compact />)}
           </div>

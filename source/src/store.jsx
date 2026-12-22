@@ -72,14 +72,43 @@ const group = rows => {
   COLLECTIONS.forEach(c => out[c].sort(byOrder));
   return { data: out, meta };
 };
+// Supabase отдаёт не больше 1000 строк за запрос — читаем базу страницами, чтобы записи не терялись
+async function fetchAll() {
+  const out = [], N = 1000;
+  for (let from = 0; ; from += N) {
+    const { data, error } = await sb.from(TABLE).select('collection,id,data').order('collection').order('id').range(from, from + N - 1);
+    if (error) throw error;
+    out.push(...data);
+    if (data.length < N) return out;
+  }
+}
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Слияние правок: берём свежую запись и накладываем только те поля, которые человек менял.
+// Комментарии дописываются, поэтому одновременные ответы двух коллег не затирают друг друга.
+export function merge(base, mine, fresh) {
+  const out = { ...fresh };
+  new Set([...Object.keys(base), ...Object.keys(mine)]).forEach(k => {
+    if (same(mine[k], base[k])) return;
+    if (k === 'comments') out[k] = [...(fresh[k] || []), ...(mine[k] || []).slice((base[k] || []).length)];
+    else if (mine[k] === undefined) delete out[k];
+    else out[k] = mine[k];
+  });
+  return out;
+}
+const errText = e => { const m = String(e?.message || e || ''); return /fetch|network|load failed/i.test(m) ? 'нет связи с базой, проверьте интернет' : /row-level|permission|jwt/i.test(m) ? 'нет прав, войдите заново (' + m + ')' : m; };
+// Ссылка из письма устарела: Supabase возвращает причину в адресе страницы
+export const LINK_ERROR = /error_code=otp_expired|error=access_denied/.test(location.hash) ? 'Ссылка из письма устарела или уже использована. Запросите новую.' : '';
 const readLocal = () => { try { return JSON.parse(localStorage.getItem(LS)) || null; } catch { return null; } };
-const writeLocal = s => { try { localStorage.setItem(LS, JSON.stringify(s)); } catch { /* переполнено */ } };
+const writeLocal = s => { try { localStorage.setItem(LS, JSON.stringify(s)); return true; } catch { return false; } };
 const AUTH_RU = m => ({
   'Invalid login credentials': 'Неверная почта или пароль',
   'Email not confirmed': 'Почта не подтверждена — откройте письмо от Supabase и нажмите ссылку',
   'User already registered': 'Такая почта уже зарегистрирована — войдите',
-  'Password should be at least 6 characters.': 'Пароль должен быть не короче 6 символов'
-}[m] || m);
+  'Password should be at least 6 characters.': 'Пароль должен быть не короче 6 символов',
+  'New password should be different from the old password.': 'Новый пароль должен отличаться от старого',
+  'Signups not allowed for this instance': 'Регистрация закрыта — попросите администратора добавить вас',
+  'email rate limit exceeded': 'Слишком много писем за час. Попробуйте позже'
+}[m] || (/security purposes/i.test(m) ? 'Слишком часто. Подождите минуту и повторите' : /fetch|network|load failed/i.test(m) ? 'Нет связи с сервером, проверьте интернет' : m));
 
 
 // Добавки к уже работающей базе: новая запись появляется один раз, правки команды не затрагиваются.
@@ -114,16 +143,20 @@ export function DataProvider({ children }) {
   const [toast, setToast] = useState('');
   const [authUser, setAuthUser] = useState(undefined); // undefined — ещё проверяем, null — не вошёл
   const [recovery, setRecovery] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const dataRef = useRef(null);
+  const pending = useRef(0); // сколько сохранений сейчас в пути
   dataRef.current = data;
 
-  const flash = useCallback(msg => { setToast(msg); clearTimeout(flash.t); flash.t = setTimeout(() => setToast(''), Math.min(12000, 2600 + String(msg).length * 50)); }, []);
+  const timer = useRef(0);
+  const flash = useCallback((msg, action) => { setToast({ msg, action }); clearTimeout(timer.current); timer.current = setTimeout(() => setToast(''), action ? 8000 : Math.min(12000, 2600 + String(msg).length * 50)); }, []);
+  const hideToast = useCallback(() => setToast(''), []);
 
   // ——— Вход ———
   useEffect(() => {
     if (!SHARED) { setAuthUser(localStorage.getItem(LS_USER) ? { id: localStorage.getItem(LS_USER), local: true } : null); return; }
     if (!sb) { setAuthUser(null); return; }
-    sb.auth.getSession().then(({ data: d }) => setAuthUser(d.session?.user || null));
+    sb.auth.getSession().then(({ data: d }) => setAuthUser(d.session?.user || null)).catch(() => setAuthUser(null));
     const { data: sub } = sb.auth.onAuthStateChange((ev, session) => {
       if (ev === 'PASSWORD_RECOVERY') setRecovery(true);
       setAuthUser(session?.user || null);
@@ -156,9 +189,7 @@ export function DataProvider({ children }) {
     if (!uid || !sb) { setData(null); return; }
     (async () => {
       try {
-        const { data: rows, error: e } = await sb.from(TABLE).select('collection,id,data');
-        if (e) throw e;
-        const { data: out, meta } = group(rows);
+        const { data: out, meta } = group(await fetchAll());
         const ins = [], upd = [];
         COLLECTIONS.forEach(c => {
           const m = meta[c];
@@ -182,15 +213,31 @@ export function DataProvider({ children }) {
         if (alive) { setData(out); setError(''); }
       } catch (e) {
         console.error(e);
-        if (alive) setError('Не удалось подключиться к общей базе: ' + (e.message || e) + '. Проверьте ключи в config.js и что код из supabase.sql выполнен (см. README).');
+        if (alive) setError('Не удалось подключиться к общей базе: ' + errText(e) + '. Если интернет есть, проверьте ключи в config.js и что код из supabase.sql выполнен (см. README).');
       }
     })();
     return () => { alive = false; };
+  }, [uid, attempt]);
+  const retry = useCallback(() => { setError(''); setAttempt(n => n + 1); }, []);
+
+  // Перечитать базу: после сна ноутбука или обрыва связи часть живых обновлений теряется
+  const refresh = useCallback(async () => {
+    if (!sb || !uid || !dataRef.current || pending.current) return;
+    try { const { data: out } = group(await fetchAll()); if (!pending.current) setData(d => (d ? out : d)); } catch { /* попробуем в следующий раз */ }
   }, [uid]);
+  useEffect(() => {
+    if (!sb || !uid) return;
+    let hidden = 0;
+    const vis = () => { if (document.hidden) hidden = Date.now(); else if (hidden && Date.now() - hidden > 60000) refresh(); };
+    document.addEventListener('visibilitychange', vis);
+    window.addEventListener('online', refresh);
+    return () => { document.removeEventListener('visibilitychange', vis); window.removeEventListener('online', refresh); };
+  }, [uid, refresh]);
 
   // ——— Живые обновления: правки коллег появляются без перезагрузки ———
   useEffect(() => {
     if (!sb || !uid) return;
+    let lost = false;
     const ch = sb.channel('records-live').on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, p => {
       const row = p.new && p.new.collection ? p.new : p.old;
       if (!row || !COLLECTIONS.includes(row.collection)) return;
@@ -200,26 +247,40 @@ export function DataProvider({ children }) {
         if (p.eventType !== 'DELETE') list.push({ ...p.new.data, id: p.new.id });
         return { ...d, [row.collection]: list.sort(byOrder) };
       });
-    }).subscribe();
+    }).subscribe(st => { if (st === 'SUBSCRIBED') { if (lost) refresh(); lost = false; } else lost = true; });
     return () => { sb.removeChannel(ch); };
-  }, [uid]);
+  }, [uid, refresh]);
 
   const apply = useCallback((col, fn) => {
     setData(d => {
       const next = { ...d, [col]: fn(d[col]).slice().sort(byOrder) };
-      if (!SHARED) writeLocal(next);
+      if (!SHARED && !writeLocal(next)) setTimeout(() => flash('Память браузера заполнена: правка пропадёт после перезагрузки. Уберите тяжёлые картинки.'), 0);
       return next;
     });
-  }, []);
+  }, [flash]);
 
-  const save = useCallback(async (col, item, { quiet } = {}) => {
+  // base — запись, какой её видел человек, когда начал правку: тогда сохраняются только его изменения
+  const save = useCallback(async (col, item, { quiet, base } = {}) => {
     const list = dataRef.current?.[col] || [];
     const id = item.id || (col.slice(0, 2) + Date.now().toString(36) + Math.random().toString(36).slice(2, 5));
     const order = item.order ?? (Math.max(0, ...list.map(x => x.order || 0)) + 1);
-    const full = { ...item, id, order };
-    apply(col, l => [...l.filter(x => x.id !== id), full]);
+    const prev = list.find(x => x.id === id);
+    let full = { ...item, id, order };
+    if (base && prev) full = merge(base, full, prev);
+    const put = x => apply(col, l => [...l.filter(y => y.id !== id), x]);
+    const undo = () => apply(col, l => (prev ? [...l.filter(x => x.id !== id), prev] : l.filter(x => x.id !== id)));
+    put(full);
     let out = full;
     if (SHARED) {
+      pending.current++;
+      try {
+      if (base && prev) {
+        const { data: row, error: e0 } = await sb.from(TABLE).select('data').eq('collection', col).eq('id', id).maybeSingle();
+        if (e0) { undo(); flash('Не сохранилось: ' + errText(e0)); return null; }
+        if (!row) { apply(col, l => l.filter(x => x.id !== id)); flash('Не сохранилось: эту запись уже удалил коллега'); return null; }
+        out = full = merge(base, { ...item, id, order }, { ...row.data, id });
+        put(full);
+      }
       let { id: _i, ...rest } = full;
       // картинки уходят в хранилище, в базе остаются только ссылки
       if (hasDataImg(rest)) {
@@ -229,7 +290,8 @@ export function DataProvider({ children }) {
         else { out = { ...rest, id }; apply(col, l => l.map(x => (x.id === id ? out : x))); }
       }
       const { error: e } = await sb.from(TABLE).upsert({ collection: col, id, data: rest, updated_at: new Date().toISOString() });
-      if (e) { flash('Не сохранилось: ' + e.message); return null; }
+      if (e) { undo(); flash('Не сохранилось: ' + errText(e)); return null; }
+      } catch (e) { undo(); flash('Не сохранилось: ' + errText(e)); return null; } finally { pending.current--; }
     }
     if (!quiet) flash('Сохранено');
     return out;
@@ -258,25 +320,40 @@ export function DataProvider({ children }) {
   }, [apply]);
 
   const remove = useCallback(async (col, id) => {
+    const prev = (dataRef.current?.[col] || []).find(x => x.id === id);
     apply(col, l => l.filter(x => x.id !== id));
     if (SHARED) {
-      const { error: e } = await sb.from(TABLE).delete().eq('collection', col).eq('id', id);
-      if (e) { flash('Не удалилось: ' + e.message); return; }
+      const { error: e } = await sb.from(TABLE).delete().eq('collection', col).eq('id', id).then(r => r, error => ({ error }));
+      if (e) { if (prev) apply(col, l => [...l.filter(x => x.id !== id), prev]); flash('Не удалилось: ' + errText(e)); return false; }
     }
-    flash('Удалено');
-  }, [apply, flash]);
+    // случайно удалили — запись можно вернуть, пока видно уведомление
+    flash('Удалено', prev && { label: 'Вернуть', run: () => save(col, prev, { quiet: true }).then(r => r && flash('Запись вернулась')) });
+    return true;
+  }, [apply, flash, save]);
+
+  // Восстановление из резервной копии: записи из файла добавляются и заменяют одноимённые, остальное не трогаем
+  const restore = useCallback(async file => {
+    const rows = [];
+    COLLECTIONS.filter(c => c !== 'profiles').forEach(c => (Array.isArray(file?.data?.[c]) ? file.data[c] : []).forEach(x => { if (x && x.id) { const { id, ...rest } = x; rows.push({ collection: c, id: String(id), data: rest }); } }));
+    if (file?.app !== 'helix-hub' || !rows.length) return { error: 'это не резервная копия хаба' };
+    if (SHARED) for (let i = 0; i < rows.length; i += 200) { const { error: e } = await sb.from(TABLE).upsert(rows.slice(i, i + 200), { onConflict: 'collection,id' }); if (e) return { error: errText(e) }; }
+    COLLECTIONS.forEach(c => { const mine = rows.filter(r => r.collection === c); if (mine.length) { const s = new Set(mine.map(r => r.id)); apply(c, l => [...l.filter(x => !s.has(x.id)), ...mine.map(r => ({ ...r.data, id: r.id }))]); } });
+    return { n: rows.length };
+  }, [apply]);
 
   // ——— Профиль текущего пользователя ———
   const me = useMemo(() => {
     if (!authUser || !data) return null;
     const p = data.profiles.find(x => x.id === authUser.id);
     const md = authUser.user_metadata || {};
-    return { id: authUser.id, email: authUser.email || p?.email || '', name: p?.name || md.name || (authUser.email || '').split('@')[0] || 'Без имени', role: p?.role || md.role || 'Другое', ...p };
+    return { ...p, id: authUser.id, email: authUser.email || p?.email || '', name: p?.name || md.name || (authUser.email || '').split('@')[0] || 'Без имени', role: p?.role || md.role || 'Другое' };
   }, [authUser, data]);
 
   // У нового пользователя создаём запись профиля, чтобы его видели коллеги
+  const profileFor = useRef(null);
   useEffect(() => {
-    if (!me || !data || data.profiles.some(p => p.id === me.id)) return;
+    if (!me || !data || data.profiles.some(p => p.id === me.id) || profileFor.current === me.id) return;
+    profileFor.current = me.id;
     save('profiles', { id: me.id, name: me.name, role: me.role, email: me.email, joined: new Date().toISOString() }, { quiet: true });
   }, [me, data, save]);
 
@@ -325,8 +402,8 @@ export function DataProvider({ children }) {
 
   const resetDemo = useCallback(() => { localStorage.removeItem(LS); localStorage.removeItem(LS_USER); location.reload(); }, []);
 
-  const value = useMemo(() => ({ data, save, remove, migrateImages, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery, adminConfigured: ADMIN_EMAILS.length > 0 }),
-    [data, save, remove, migrateImages, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery]);
+  const value = useMemo(() => ({ hideToast, data, save, remove, restore, retry, migrateImages, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery, adminConfigured: ADMIN_EMAILS.length > 0 }),
+    [data, save, remove, restore, retry, migrateImages, error, toast, flash, resetDemo, authUser, me, isAdmin, auth, recovery]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import PromoFeed from './PromoFeed';
 import { useSearchParams } from 'react-router-dom';
+import { safeUrl } from '../tasklib';
 import { useData } from '../store';
 import { EditBtn, EditModal, Empty, Ic, Pill, fmtT, useEditor } from '../ui';
 
@@ -9,15 +10,18 @@ const SCHEMA = [
   { key: 'type', label: 'Тип', type: 'select', options: ['Лаборатория', 'Клиника', 'Другое'], half: true },
   { key: 'logo', label: 'Логотип', type: 'image', max: 500 },
   { key: 'who', label: 'Кто они (одной строкой)' },
+  { key: 'sec-Как себя продают', type: 'sec', label: 'Как себя продают' },
   { key: 'positioning', label: 'Позиционирование', type: 'textarea', rows: 3, hint: 'Как они себя продают и на чём делают акцент' },
   { key: 'facts', label: 'Цифры и факты', type: 'rows', cols: [{ key: 'v', label: 'Цифра' }, { key: 'k', label: 'Что значит', flex: 2 }] },
   { key: 'points', label: 'Точки', half: true, ph: '20+ отделений в Алматы' },
   { key: 'visit', label: 'Выезд на дом', half: true },
   { key: 'site', label: 'Сайт', ph: 'https://…' },
   { key: 'color', label: 'Цвет', type: 'color' },
+  { key: 'sec-Предложение', type: 'sec', label: 'Предложение' },
   { key: 'offers', label: 'Офферы и цены', type: 'lines' },
   { key: 'loyalty', label: 'Программа лояльности', type: 'lines' },
   { key: 'services', label: 'Услуги и сервисы', type: 'lines' },
+  { key: 'sec-Наши выводы', type: 'sec', label: 'Наши выводы' },
   { key: 'strong', label: 'Сильные стороны', type: 'lines' },
   { key: 'weak', label: 'Слабые стороны', type: 'lines' },
   { key: 'chance', label: 'Наша возможность', type: 'lines' },
@@ -43,7 +47,7 @@ export default function Competitors() {
   const cur = comps.find(c => c.id === sp.get('c')) || comps[0];
   const [tid, setTid] = useState(data.prices[0]?.id);
   const t = data.prices.find(p => p.id === tid) || data.prices[0];
-  const max = t ? Math.max(...t.rows.map(r => Number(r.price) + Number(r.draw || 0)), 1) : 1;
+  const max = t ? Math.max(...(t.rows || []).map(r => Number(r.price) + Number(r.draw || 0)), 1) : 1;
 
   return (
     <main className="page">
@@ -54,7 +58,7 @@ export default function Competitors() {
 
       <section className="grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 170px), 1fr))', gap: 12 }}>
         {comps.map(c => (
-          <button key={c.id} className="card lift" onClick={() => setSp({ c: c.id })} style={{ padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, border: `2px solid ${cur?.id === c.id ? 'var(--ink)' : 'var(--line)'}` }}>
+          <button key={c.id} className="card lift" onClick={() => setSp({ c: c.id })} style={{ padding: 14, textAlign: 'left', cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, border: `2px solid ${cur?.id === c.id ? 'var(--acc)' : 'var(--line)'}` }}>
             <Logo src={c.logo} name={c.name} />
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}><b style={{ fontSize: 16 }}>{c.name}</b><Pill>{c.type}</Pill></div>
             {c.points && <div style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}><Ic name="pin" color={c.color} size={26} radius={8} />{c.points}</div>}
@@ -66,7 +70,7 @@ export default function Competitors() {
       <section className="row-flex" style={{ alignItems: 'stretch' }}>
         <div className="card pad" style={{ flex: '999 1 560px', minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
-            <h2 style={{ fontSize: 20, fontWeight: 800 }}>Цена анализа: кто дешевле</h2>
+            <h2 style={{ fontSize: 20, fontWeight: 700 }}>Цена анализа: кто дешевле</h2>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {data.prices.map(p => <button key={p.id} className={'filter' + (p.id === t?.id ? ' on' : '')} style={{ height: 34, fontSize: 13, background: p.id === t?.id ? undefined : 'var(--chip)' }} onClick={() => setTid(p.id)}>{p.label}</button>)}
               <button className="btn ghost sm" onClick={() => pEd.open({ label: '', rows: [{ name: 'Helix', price: 0, draw: 0 }], missing: '' })}>+ Анализ</button>
@@ -75,10 +79,10 @@ export default function Competitors() {
           {t ? (
             <>
               <div style={{ marginTop: 18, display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {t.rows.map(r => {
+                {t.rows.map((r, i) => {
                   const helix = /helix/i.test(r.name);
                   return (
-                    <div key={r.name} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 110px) 1fr auto', gap: 12, alignItems: 'center' }}>
+                    <div key={i} style={{ display: 'grid', gridTemplateColumns: 'minmax(70px, 110px) 1fr auto', gap: 12, alignItems: 'center' }}>
                       <b style={{ fontSize: 14 }}>{r.name}</b>
                       <span style={{ height: 24, background: 'var(--chip)', borderRadius: 6, display: 'flex', overflow: 'hidden' }}>
                         <span style={{ width: Math.round(r.price / max * 100) + '%', background: helix ? '#12B76A' : '#98A2B3' }} />
@@ -97,7 +101,7 @@ export default function Competitors() {
           ) : <Empty>Добавьте анализ для сравнения цен</Empty>}
         </div>
         <div className="card pad" style={{ flex: '1 1 300px' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2 style={{ fontSize: 20, fontWeight: 800 }}>Выезд на дом</h2><button className="btn ghost sm" onClick={() => vEd.open({ name: '', price: '', cond: '' })}>+</button></div>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><h2 style={{ fontSize: 20, fontWeight: 700 }}>Выезд на дом</h2><button className="btn ghost sm" onClick={() => vEd.open({ name: '', price: '', cond: '' })}>+</button></div>
           <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
             {data.visits.map(v => (
               <button key={v.id} onClick={() => vEd.open(v)} style={{ display: 'flex', gap: 12, alignItems: 'center', background: v.ours ? '#DCFAE6' : 'var(--chip)', color: v.ours ? '#101828' : 'var(--ink)', borderRadius: 14, padding: '10px 12px', border: 0, textAlign: 'left', cursor: 'pointer' }}>
@@ -113,12 +117,12 @@ export default function Competitors() {
         <section className="card pad">
           <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
             <span style={{ width: 150 }}><Logo src={cur.logo} name={cur.name} /></span>
-            <div style={{ flex: 1, minWidth: 200 }}><h2 style={{ fontSize: 24, fontWeight: 800 }}>{cur.name}</h2><div className="muted">{cur.who}</div></div>
-            {cur.site && <a href={cur.site} target="_blank" rel="noreferrer" className="small" style={{ fontWeight: 700 }}>{host(cur.site)} ↗</a>}
+            <div style={{ flex: 1, minWidth: 200 }}><h2 style={{ fontSize: 24, fontWeight: 700 }}>{cur.name}</h2><div className="muted">{cur.who}</div></div>
+            {safeUrl(cur.site) && <a href={safeUrl(cur.site)} target="_blank" rel="noreferrer" className="small" style={{ fontWeight: 700 }}>{host(cur.site)} ↗</a>}
             <EditBtn onClick={() => ed.open(cur)} />
           </div>
-          {cur.positioning && <div style={{ marginTop: 16, background: 'var(--on)', color: 'var(--onT)', borderRadius: 18, padding: '16px 18px' }}><div className="small" style={{ fontWeight: 800, opacity: .7 }}>ПОЗИЦИОНИРОВАНИЕ</div><div style={{ fontSize: 17, fontWeight: 700, marginTop: 4, lineHeight: 1.4 }}>{cur.positioning}</div></div>}
-          {cur.facts?.length > 0 && <div className="grid" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10 }}>{cur.facts.map((f, i) => <div key={i} style={{ background: 'var(--chip)', borderRadius: 14, padding: '12px 14px' }}><div style={{ fontSize: 20, fontWeight: 800, color: cur.color }}>{f.v}</div><div className="small muted">{f.k}</div></div>)}</div>}
+          {cur.positioning && <div style={{ marginTop: 16, background: 'var(--on)', color: 'var(--onT)', borderRadius: 18, padding: '16px 18px' }}><div className="small" style={{ fontWeight: 700, opacity: .7 }}>Позиционирование</div><div style={{ fontSize: 17, fontWeight: 700, marginTop: 4, lineHeight: 1.4 }}>{cur.positioning}</div></div>}
+          {cur.facts?.length > 0 && <div className="grid" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10 }}>{cur.facts.map((f, i) => <div key={i} style={{ background: 'var(--chip)', borderRadius: 14, padding: '12px 14px' }}><div style={{ fontSize: 20, fontWeight: 700, color: cur.color }}>{f.v}</div><div className="small muted">{f.k}</div></div>)}</div>}
           <div className="grid" style={{ marginTop: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 240px), 1fr))', gap: 12 }}>
             {BLOCKS.map(([k, title, icon, c, bg]) => (
               <div key={k} style={{ background: bg, color: '#101828', borderRadius: 18, padding: 16 }}>
@@ -135,8 +139,8 @@ export default function Competitors() {
       {cur && data.sources.some(s => s.comp === cur.id) && <PromoFeed only={data.sources.filter(s => s.comp === cur.id).map(s => s.id)} title={'Акции на сайте: ' + cur.name} compact />}
 
       {ed.item && <EditModal wide title={ed.item.id ? 'Конкурент: ' + ed.item.name : 'Новый конкурент'} value={ed.item} schema={SCHEMA}
-        onSave={async v => { const r = await ed.save(v); if (r) setSp({ c: r.id }); }} onDelete={ed.del && (async () => { await ed.del(); setSp({}); })} onClose={ed.close} />}
-      {pEd.item && <EditModal title={pEd.item.id ? 'Цены: ' + pEd.item.label : 'Новый анализ'} value={pEd.item} onSave={async v => { const r = await pEd.save(v); if (r) setTid(r.id); }} onDelete={pEd.del} onClose={pEd.close}
+        onSave={async (v, base) => { const r = await ed.save(v, base); if (r) setSp({ c: r.id }); return r; }} onDelete={ed.del && (async () => { const ok = await ed.del(); if (ok !== false) setSp({}); return ok; })} onClose={ed.close} />}
+      {pEd.item && <EditModal title={pEd.item.id ? 'Цены: ' + pEd.item.label : 'Новый анализ'} value={pEd.item} onSave={async (v, base) => { const r = await pEd.save(v, base); if (r) setTid(r.id); return r; }} onDelete={pEd.del} onClose={pEd.close}
         schema={[{ key: 'label', label: 'Анализ', req: true }, { key: 'rows', label: 'Цены', type: 'rows', hint: 'Забор — доплата за взятие крови, если её берут отдельно', cols: [{ key: 'name', label: 'Где', flex: 2 }, { key: 'price', label: 'Цена ₸', type: 'number' }, { key: 'draw', label: 'Забор ₸', type: 'number' }] }, { key: 'missing', label: 'У кого нет данных' }]} />}
       {vEd.item && <EditModal title="Выезд на дом" value={vEd.item} onSave={vEd.save} onDelete={vEd.del} onClose={vEd.close}
         schema={[{ key: 'name', label: 'Кто', req: true, half: true }, { key: 'price', label: 'Цена', half: true }, { key: 'cond', label: 'Условия' }, { key: 'logo', label: 'Логотип', type: 'image', max: 400 }, { key: 'ours', label: 'Это мы', type: 'bool', check: 'Выделить зелёным (Helix)' }]} />}

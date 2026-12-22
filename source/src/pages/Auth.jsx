@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { ROLES, SHARED, useData } from '../store';
+import { LINK_ERROR, ROLES, SHARED, useData } from '../store';
 
 const Shell = ({ title, sub, children }) => (
   <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
     <div className="card" style={{ width: '100%', maxWidth: 420, padding: 28, display: 'flex', flexDirection: 'column', gap: 16 }}>
       <span className="logo" style={{ alignSelf: 'flex-start' }}><img src="img/logo.png" alt="Helix" /></span>
-      <div><h1 style={{ fontSize: 26, fontWeight: 800 }}>{title}</h1>{sub && <p className="muted" style={{ marginTop: 4 }}>{sub}</p>}</div>
+      <div><h1 style={{ fontSize: 26, fontWeight: 700 }}>{title}</h1>{sub && <p className="muted" style={{ marginTop: 4 }}>{sub}</p>}</div>
       {children}
     </div>
   </div>
@@ -32,7 +32,7 @@ export default function Auth() {
   const { auth, data } = useData();
   const [mode, setMode] = useState('in');
   const [f, setF] = useState({ email: '', password: '', name: '', role: ROLES[1] });
-  const [err, setErr] = useState(''); const [ok, setOk] = useState(''); const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState(LINK_ERROR); const [ok, setOk] = useState(''); const [busy, setBusy] = useState(false);
   const set = k => e => { setF(o => ({ ...o, [k]: e.target.value })); setErr(''); };
 
   if (!SHARED) {

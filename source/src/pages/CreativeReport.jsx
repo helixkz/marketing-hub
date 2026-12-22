@@ -12,12 +12,12 @@ function Row({ a, n, good, month }) {
   const added = data.creatives.some(c => c.adId === a.adId);
   return (
     <div style={{ display: 'grid', gridTemplateColumns: '28px 52px minmax(0,1fr) auto', gap: 10, alignItems: 'center', padding: '8px 0', borderBottom: '1px solid var(--line)' }}>
-      <span style={{ width: 26, height: 26, borderRadius: '50%', background: good ? '#079455' : '#D92D20', color: '#fff', fontWeight: 800, fontSize: 12, display: 'grid', placeItems: 'center' }}>{n}</span>
+      <span style={{ width: 26, height: 26, borderRadius: '50%', background: good ? '#079455' : '#D92D20', color: '#fff', fontWeight: 700, fontSize: 12, display: 'grid', placeItems: 'center' }}>{n}</span>
       <span style={{ width: 52, height: 52, borderRadius: 10, overflow: 'hidden', background: '#D0D5DD', display: 'grid', placeItems: 'center', fontSize: 10, color: '#344054' }}>{a.img ? <img loading="lazy" decoding="async" src={a.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : 'нет'}</span>
       <span style={{ minWidth: 0 }}>
         <b style={{ display: 'block', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={a.name}>{a.name}</b>
         <span className="small muted">{a.conv} переп. · ${a.spend} · CTR {a.ctr || '—'}</span>
-        {!added && <button className="btn ghost sm" style={{ marginLeft: 8, minHeight: 26, padding: '0 8px', fontSize: 12 }} onClick={() => save('creatives', { adId: a.adId, name: a.name, topic: '', format: 'Статика', spend: a.spend, conv: a.conv, ctr: a.ctr, img: a.img?.startsWith('data:') ? a.img : '', link: '', note: 'Из автоотчёта Meta за ' + mLabel(month) + (a.campaign ? ' · кампания «' + a.campaign + '»' : '') })}>+ в рейтинг</button>}
+        {!added && <button className="btn ghost sm" style={{ marginLeft: 8, minHeight: 26, padding: '0 8px', fontSize: 12 }} onClick={() => save('creatives', { adId: a.adId, name: a.name, topic: '', format: 'Статика', spend: a.spend, conv: a.conv, ctr: a.ctr, img: /^data:|\/storage\/v1\/object\/public\//.test(a.img || '') ? a.img : '', link: '', note: 'Из автоотчёта Meta за ' + mLabel(month) + (a.campaign ? ' · кампания «' + a.campaign + '»' : '') })}>+ в рейтинг</button>}
       </span>
       <b style={{ fontSize: 17, color: good ? '#079455' : '#D92D20', textAlign: 'right' }}>{a.cpa == null ? 'нет переп.' : money(a.cpa)}</b>
     </div>
@@ -42,7 +42,7 @@ export default function CreativeReport() {
   return (
     <section className="card pad">
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <div><h2 style={{ fontSize: 22, fontWeight: 800 }}>Автоотчёт из Meta Ads</h2><p className="small muted">Лучшие и худшие креативы прошлого месяца по цене переписки · обновляется сам 1-го числа</p></div>
+        <div><h2 style={{ fontSize: 22, fontWeight: 700 }}>Автоотчёт из Meta Ads</h2><p className="small muted">Лучшие и худшие креативы прошлого месяца по цене переписки · обновляется сам 1-го числа</p></div>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
           {reports.length > 0 && <select aria-label="Месяц отчёта" value={r?.id} onChange={e => setSel(e.target.value)} style={{ height: 40, borderRadius: 999, border: '1px solid var(--line)', background: 'var(--card)', padding: '0 14px', fontWeight: 700 }}>{reports.map(x => <option key={x.id} value={x.id}>{mLabel(x.id)}</option>)}</select>}
           {SHARED && <><input type="month" aria-label="Собрать за месяц" value={m} onChange={e => setM(e.target.value)} style={{ height: 40, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--card)', padding: '0 10px' }} /><button className="btn ghost sm" disabled={busy} onClick={run}>{busy ? 'Собираю…' : '↻ Собрать'}</button></>}

@@ -1,15 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useData } from './store';
 
 export const ICONS = ['alert', 'arrow', 'baby', 'bulb', 'calendar', 'camera', 'car', 'card', 'chat', 'click', 'clock', 'columns', 'compass', 'drop', 'eye', 'film', 'flask', 'frown', 'gift', 'heart', 'help', 'home', 'list', 'moon', 'percent', 'phone', 'pin', 'plus', 'radar', 'search', 'shield', 'smile', 'star', 'steth', 'tag', 'thumb', 'trend', 'users', 'wallet', 'zap'];
+const ICON_RU = { alert: 'внимание', arrow: 'стрелка', baby: 'ребёнок', bulb: 'лампочка', calendar: 'календарь', camera: 'камера', car: 'машина', card: 'карта', chat: 'чат', click: 'клик', clock: 'часы', columns: 'колонки', compass: 'компас', drop: 'капля', eye: 'глаз', film: 'видео', flask: 'колба', frown: 'грусть', gift: 'подарок', heart: 'сердце', help: 'вопрос', home: 'дом', list: 'список', moon: 'луна', percent: 'процент', phone: 'телефон', pin: 'метка', plus: 'плюс', radar: 'радар', search: 'поиск', shield: 'щит', smile: 'улыбка', star: 'звезда', steth: 'врач', tag: 'ценник', thumb: 'палец вверх', trend: 'рост', users: 'люди', wallet: 'кошелёк', zap: 'молния' };
 export const COLORS = ['#12B76A', '#2E90FA', '#F79009', '#9E77ED', '#06AED4', '#F04438', '#EE46BC', '#7A5AF8', '#475467'];
 export const iconUrl = n => `img/icons/${ICONS.includes(n) ? n : 'star'}.svg`;
+
+// Одноцветная иконка цветом текста
+export const Ico = ({ n, size }) => <i className="nv-ic" style={{ '--ic': `url(img/icons/${n}.svg)`, ...(size && { width: size, height: size }) }} aria-hidden="true" />;
 
 // Цветная плитка с белой иконкой
 export function Ic({ name, color = '#475467', size = 44, radius, invertOnDark }) {
   return (
-    <span className={'ic' + (invertOnDark ? ' ic-on' : '')} style={{ width: size, height: size, background: invertOnDark ? 'var(--on)' : color, borderRadius: radius ?? Math.round(size * 0.32) }}>
-      <img src={iconUrl(name)} alt="" />
+    <span className={'ic' + (invertOnDark ? ' ic-on' : '')} style={{ width: size, height: size, background: invertOnDark ? undefined : color, borderRadius: radius ?? Math.round(size * 0.3) }}>
+      <i className="nv-ic" style={{ '--ic': `url(${iconUrl(name)})` }} />
     </span>
   );
 }
@@ -39,25 +44,42 @@ export function SectionTitle({ icon, children, right }) {
 }
 
 export function EditBtn({ onClick, label = 'Изменить', small }) {
-  return <button className={'btn ghost' + (small ? ' sm' : '')} onClick={onClick}>✎ {label}</button>;
+  return <button className={'btn ghost' + (small ? ' sm' : '')} onClick={onClick}><Ico n="edit" size={16} />{label}</button>;
 }
 
 // ——— Модальное окно ———
-export function Modal({ title, onClose, children, wide }) {
+// Окна могут открываться поверх друг друга: Esc закрывает только верхнее, прокрутка возвращается после последнего.
+// dirty — есть несохранённые изменения, тогда перед закрытием переспросим.
+const stack = [];
+export function Modal({ title, onClose, children, wide, dirty }) {
+  const box = useRef(null);
+  const backTo = useRef(document.activeElement); // куда вернуть фокус после закрытия
+  const close = () => { if (!dirty || confirm('Закрыть без сохранения? Введённое пропадёт.')) onClose(); };
+  const ref = useRef(close); ref.current = close;
   useEffect(() => {
-    const k = e => e.key === 'Escape' && onClose();
-    document.addEventListener('keydown', k);
+    const me = {}, back = backTo.current;
+    stack.push(me);
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', k); document.body.style.overflow = ''; };
-  }, [onClose]);
-  return (
-    <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && onClose()}>
-      <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
-        <div className="modal-head"><h2>{title}</h2><button className="x" aria-label="Закрыть" onClick={onClose}>×</button></div>
+    if (!box.current.contains(document.activeElement)) box.current.focus();
+    const k = e => {
+      if (stack[stack.length - 1] !== me) return;
+      if (e.key === 'Escape') { e.preventDefault(); ref.current(); }
+      if (e.key === 'Tab') { // фокус не уходит под окно
+        const f = [...box.current.querySelectorAll('a[href],button:not(:disabled),input:not([hidden]),select,textarea')].filter(x => x.offsetParent);
+        const a = document.activeElement;
+        if (f.length && (e.shiftKey ? a === f[0] || a === box.current : a === f[f.length - 1])) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); }
+      }
+    };
+    document.addEventListener('keydown', k);
+    return () => { document.removeEventListener('keydown', k); stack.splice(stack.indexOf(me), 1); if (!stack.length) document.body.style.overflow = ''; back?.focus?.({ preventScroll: true }); };
+  }, []);
+  return createPortal(
+    <div className="modal-bg" onMouseDown={e => e.target === e.currentTarget && close()}>
+      <div ref={box} tabIndex={-1} className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head"><h2>{title}</h2><button type="button" className="x" aria-label="Закрыть" onClick={close}>×</button></div>
         {children}
       </div>
-    </div>
-  );
+    </div>, document.body);
 }
 
 // Уменьшаем картинку перед сохранением в базу
@@ -80,7 +102,8 @@ export function shrink(file, max = 900) {
 }
 
 function Field({ f, value, set }) {
-  const { data } = useData();
+  const { data, flash } = useData();
+  if (f.type === 'sec') return <h3 className="form-sec">{f.label}</h3>;
   const id = 'f-' + f.key;
   const v = value ?? (f.type === 'segs' || f.type === 'lines' || f.type === 'rows' ? [] : f.type === 'bool' ? false : '');
   let input;
@@ -92,7 +115,9 @@ function Field({ f, value, set }) {
     case 'bool':
       input = <label className="check"><input id={id} type="checkbox" checked={!!v} onChange={e => set(e.target.checked)} /> {f.check || 'Да'}</label>; break;
     case 'select':
-      input = <select id={id} value={v} onChange={e => set(e.target.value)}>{f.options.map(o => <option key={o} value={o}>{o}</option>)}</select>; break;
+      input = <select id={id} value={v} onChange={e => set(e.target.value)}>{f.options.map(o => (Array.isArray(o) ? o : [o, o])).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>; break;
+    case 'date':
+      input = <input id={id} type="date" value={v} onChange={e => set(e.target.value)} />; break;
     case 'color':
       input = (
         <div className="swatches">
@@ -104,7 +129,7 @@ function Field({ f, value, set }) {
       input = (
         <div className="icon-pick">
           {ICONS.filter(n => n !== 'moon').map(n => (
-            <button type="button" key={n} title={n} aria-label={n} className={'ip' + (v === n ? ' on' : '')} onClick={() => set(n)}><Ic name={n} size={34} color={v === n ? '#101828' : '#98A2B3'} /></button>
+            <button type="button" key={n} title={ICON_RU[n]} aria-label={ICON_RU[n]} className={'ip' + (v === n ? ' on' : '')} onClick={() => set(n)}><Ic name={n} size={34} color={v === n ? '#101828' : '#98A2B3'} /></button>
           ))}
         </div>
       ); break;
@@ -124,7 +149,7 @@ function Field({ f, value, set }) {
         <div className="img-field">
           {v ? <img src={v} alt="" /> : <span className="noimg">Нет картинки</span>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <label className="btn ghost sm">Загрузить<input type="file" accept="image/*" hidden onChange={async e => { const file = e.target.files[0]; if (file) set(await shrink(file, f.max || 900)); }} /></label>
+            <label className="btn ghost sm">Загрузить<input type="file" accept="image/*" hidden onChange={async e => { const file = e.target.files[0]; e.target.value = ''; if (!file) return; try { set(await shrink(file, f.max || 900)); } catch { flash('Не удалось открыть картинку. Подойдут JPG, PNG или WebP (фото HEIC с iPhone сначала сохраните как JPG).'); } }} /></label>
             {v && <button type="button" className="btn ghost sm" onClick={() => set('')}>Убрать</button>}
           </div>
         </div>
@@ -150,7 +175,7 @@ function RowsField({ f, rows, set }) {
       {rows.map((r, i) => (
         <div className="row" key={i}>
           {f.cols.map(c => c.type === 'icon' ? (
-            <select key={c.key} aria-label={c.label} value={r[c.key] || ''} onChange={e => upd(i, c.key, e.target.value)} style={{ flex: '0 0 110px' }}>{ICONS.map(n => <option key={n}>{n}</option>)}</select>
+            <select key={c.key} aria-label={c.label} value={r[c.key] || ''} onChange={e => upd(i, c.key, e.target.value)} style={{ flex: '0 0 110px' }}>{ICONS.map(n => <option key={n} value={n}>{ICON_RU[n]}</option>)}</select>
           ) : c.type === 'bool' ? (
             <label key={c.key} className="check" style={{ flex: 'none' }}><input type="checkbox" checked={!!r[c.key]} onChange={e => upd(i, c.key, e.target.checked)} />{c.label}</label>
           ) : c.type === 'color' ? (
@@ -167,8 +192,9 @@ function RowsField({ f, rows, set }) {
 }
 
 // Универсальная форма редактирования записи
-export function EditModal({ title, schema, value, onSave, onDelete, onClose, wide, extra }) {
+export function EditModal({ title, schema, value, onSave, onDelete, onClose, wide, extra, action = 'Сохранить' }) {
   const [v, setV] = useState(() => ({ ...value }));
+  const [base] = useState(value); // какой запись была при открытии окна
   const [busy, setBusy] = useState(false);
   const [confirmDel, setConfirmDel] = useState(false);
   const missing = schema.filter(f => f.req && !String(v[f.key] ?? '').trim());
@@ -178,23 +204,23 @@ export function EditModal({ title, schema, value, onSave, onDelete, onClose, wid
     setBusy(true);
     const clean = { ...v };
     schema.forEach(f => { if (f.type === 'lines') clean[f.key] = (clean[f.key] || []).map(s => s.trim()).filter(Boolean); });
-    await onSave(clean);
+    const r = await onSave(clean, base);
     setBusy(false);
-    onClose();
+    if (r !== null && r !== false) onClose(); // не сохранилось — окно остаётся, введённое не теряется
   };
   return (
-    <Modal title={title} onClose={onClose} wide={wide}>
+    <Modal title={title} onClose={onClose} wide={wide} dirty={JSON.stringify(v) !== JSON.stringify(base)}>
       <form onSubmit={submit} className="form">
         <div className="fields">
           {schema.map(f => <Field key={f.key} f={f} value={v[f.key]} set={val => setV(o => ({ ...o, [f.key]: val }))} />)}
         </div>
         <div className="form-foot">
           {onDelete && (confirmDel
-            ? <span className="del-confirm">Удалить насовсем? <button type="button" className="btn danger sm" onClick={async () => { await onDelete(); onClose(); }}>Да, удалить</button><button type="button" className="btn ghost sm" onClick={() => setConfirmDel(false)}>Нет</button></span>
+            ? <span className="del-confirm">Удалить насовсем? <button type="button" className="btn danger sm" onClick={async () => { if (await onDelete() !== false) onClose(); }}>Да, удалить</button><button type="button" className="btn ghost sm" onClick={() => setConfirmDel(false)}>Нет</button></span>
             : <button type="button" className="btn ghost danger-text" onClick={() => setConfirmDel(true)}>Удалить</button>)}
           <span style={{ flex: 1 }} />
           <button type="button" className="btn ghost" onClick={onClose}>Отмена</button>
-          <button className="btn" disabled={busy || missing.length > 0}>{busy ? 'Сохраняю…' : 'Сохранить'}</button>
+          <button className="btn" disabled={busy || missing.length > 0}>{busy ? 'Сохраняю…' : action}</button>
         </div>
       </form>
       {extra}
@@ -210,7 +236,7 @@ export function useEditor(col) {
     item,
     open: x => setItem(x),
     close: () => setItem(null),
-    save: v => save(col, v),
+    save: (v, base) => save(col, v, { base: v.id ? base : undefined }),
     del: item && item.id ? () => remove(col, item.id) : null
   };
 }

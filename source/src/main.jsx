@@ -30,7 +30,7 @@ if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.
 
 createRoot(document.getElementById('root')).render(
   <Boundary>
-  <HashRouter>
+  <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
     <DataProvider>
       <App />
     </DataProvider>

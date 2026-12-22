@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useData } from '../store';
 import { Empty, Modal, Pill } from '../ui';
-import { STATUS, STATUS_ORDER, hasAssignee, byUrgency, fmtDate, isOverdue } from '../tasklib';
+import { byDone, plural, STATUS, STATUS_ORDER, hasAssignee, byUrgency, fmtDate, isOverdue } from '../tasklib';
 import { stats } from './Analytics';
 import { PersonPic, TaskCard, useTaskModals } from './Tasks';
 
@@ -35,8 +35,8 @@ export default function Team() {
   return (
     <main className="page">
       <div className="head">
-        <div><h1>Моя команда</h1><p>{team.length} человек · выполнено {totalDone} · в работе {totalOpen} · просрочено {totalOver}</p></div>
-        <Link to="/tasks/analytics" className="btn ghost">Подробная аналитика →</Link>
+        <div><h1>Моя команда</h1><p>{team.length} {plural(team.length, 'человек', 'человека', 'человек')} · выполнено {totalDone} · в работе {totalOpen} · просрочено {totalOver}</p></div>
+        <Link to="/tasks/analytics" className="btn ghost">Аналитика</Link>
       </div>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {[['7', '7 дней'], ['30', '30 дней'], ['90', '3 месяца'], ['all', 'Всё время']].map(([k, l]) => <button key={k} className={'filter' + (per === k ? ' on' : '')} onClick={() => setPer(k)}>{l}</button>)}
@@ -55,11 +55,11 @@ export default function Team() {
             </div>
             <div className="grid" style={{ gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
               {[['Выполнено', s.done, '#079455'], ['В работе', s.open, 'var(--ink)'], ['Просрочено', s.overdue, s.overdue ? '#D92D20' : 'var(--ink)'], ['В срок', pctTxt(s.onTime), 'var(--ink)'], ['Ср. срок', fmtD(s.avg), 'var(--ink)'], ['Возвраты', s.returns, s.returns ? '#DC6803' : 'var(--ink)']].map(([l, v, c]) => (
-                <div key={l} style={{ background: 'var(--chip)', borderRadius: 12, padding: '8px 10px' }}><div style={{ fontSize: 19, fontWeight: 800, color: c }}>{v}</div><div style={{ fontSize: 11.5, color: 'var(--mute)', fontWeight: 700 }}>{l}</div></div>
+                <div key={l} style={{ background: 'var(--chip)', borderRadius: 12, padding: '8px 10px' }}><div style={{ fontSize: 19, fontWeight: 700, color: c }}>{v}</div><div style={{ fontSize: 11.5, color: 'var(--mute)', fontWeight: 700 }}>{l}</div></div>
               ))}
             </div>
             <div>
-              <div className="small muted" style={{ fontWeight: 800, marginBottom: 6 }}>СЕЙЧАС В РАБОТЕ</div>
+              <div className="small muted" style={{ fontWeight: 700, marginBottom: 6 }}>Сейчас в работе</div>
               {active.length ? active.slice(0, 3).map(t => (
                 <button key={t.id} onClick={() => openTask(t)} style={{ display: 'flex', gap: 8, alignItems: 'center', width: '100%', background: 'none', border: 0, padding: '5px 0', textAlign: 'left', cursor: 'pointer' }}>
                   <span className="dot" style={{ background: STATUS[t.status].dot }} />
@@ -84,7 +84,7 @@ export default function Team() {
         <Modal title={sel.p.name + ' · задачи'} onClose={() => setOpen(null)} wide>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {STATUS_ORDER.map(st => {
-              const items = data.tasks.filter(t => hasAssignee(t, sel.p.id) && t.status === st).sort(byUrgency);
+              const items = data.tasks.filter(t => hasAssignee(t, sel.p.id) && t.status === st).sort(st === 'done' ? byDone : byUrgency);
               return (
                 <div key={st}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}><span className="dot" style={{ background: STATUS[st].dot, width: 10, height: 10 }} /><b>{STATUS[st].l}</b><span className="small muted">{items.length}</span></div>

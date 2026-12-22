@@ -14,6 +14,9 @@ import Competitors from './pages/Competitors';
 import Offers from './pages/Offers';
 import Ideas from './pages/Ideas';
 import Team from './pages/Team';
+import Plan from './pages/Plan';
+import Brief from './pages/Brief';
+import Tests from './pages/Tests';
 import { Shell } from './shell';
 import { hasAssignee } from './tasklib';
 
@@ -28,7 +31,7 @@ function Gate({ children }) {
     <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', padding: 16 }}>
       <form className="card pad" style={{ width: '100%', maxWidth: 380, display: 'flex', flexDirection: 'column', gap: 14 }} onSubmit={e => { e.preventDefault(); if (v === pass) { localStorage.setItem('hub-pass', v); setOk(true); } else setErr(true); }}>
         <span className="logo" style={{ alignSelf: 'flex-start' }}><img src="img/logo.png" alt="Helix" /></span>
-        <h1 style={{ fontSize: 24, fontWeight: 800 }}>Маркетинг-хаб</h1>
+        <h1 style={{ fontSize: 24, fontWeight: 700 }}>Маркетинг-хаб</h1>
         <div className="field"><label className="lbl" htmlFor="pw">Пароль команды</label><input id="pw" type="password" value={v} onChange={e => { setV(e.target.value); setErr(false); }} autoFocus /></div>
         {err && <div style={{ color: '#D92D20', fontWeight: 700 }}>Неверный пароль</div>}
         <button className="btn">Войти</button>
@@ -37,8 +40,12 @@ function Gate({ children }) {
   );
 }
 
+const Loading = ({ text = 'Открываю хаб' }) => <div className="loading" role="status"><img src="img/logo.png" alt="Helix" /><i /><span>{text}</span></div>;
+
 export default function App() {
-  const { data, error, toast, resetDemo, authUser, me, recovery, isAdmin } = useData();
+  const { data, error, toast, resetDemo, authUser, me, recovery, isAdmin, retry, auth, hideToast } = useData();
+  const [offline, setOffline] = useState(() => navigator.onLine === false);
+  useEffect(() => { const f = () => setOffline(navigator.onLine === false); window.addEventListener('online', f); window.addEventListener('offline', f); return () => { window.removeEventListener('online', f); window.removeEventListener('offline', f); }; }, []);
   const [dark, setDark] = useState(() => localStorage.getItem('hub-theme') === 'dark');
   const { pathname } = useLocation();
   useEffect(() => { document.documentElement.classList.toggle('dark', dark); localStorage.setItem('hub-theme', dark ? 'dark' : 'light'); }, [dark]);
@@ -48,14 +55,15 @@ export default function App() {
   const myOpen = me && data ? data.tasks.filter(t => hasAssignee(t, me.id) && (t.status === 'todo' || t.status === 'progress')).length : 0;
 
   if (recovery) return <NewPassword />;
-  if (authUser === undefined) return <div className="empty" style={{ margin: 60 }}>Загрузка…</div>;
-  if (error && !data) return <main className="page"><div className="banner" style={{ padding: 0 }}><div style={{ background: '#FEE4E2', color: '#912018' }}>{error}</div></div></main>;
+  if (authUser === undefined) return <Loading />;
+  if (error && !data) return <main className="page"><div className="banner" style={{ padding: 0 }}><div style={{ background: '#FEE4E2', color: '#912018' }}>{error}</div></div>{SHARED && <div style={{ display: 'flex', gap: 8 }}><button className="btn" onClick={retry}>Попробовать ещё раз</button>{authUser && <button className="btn ghost" onClick={auth.signOut}>Выйти</button>}</div>}</main>;
   if (!authUser || (SHARED && !me && data)) return <Gate><Auth /></Gate>;
-  if (!data || !me) return <div className="empty" style={{ margin: 60 }}>Загружаю данные…</div>;
+  if (!data || !me) return <Loading text="Загружаю данные" />;
 
   return (
     <Gate>
-      <Shell me={me} isAdmin={isAdmin} demo={!SHARED} dark={dark} setDark={setDark} badges={{ tasks: myOpen, ideas: ideasN, me: reviewN }}>
+      <Shell me={me} isAdmin={isAdmin} demo={!SHARED} dark={dark} setDark={setDark} badges={{ tasks: myOpen + reviewN, ideas: ideasN }}>
+      {offline && SHARED && <div className="banner"><div style={{ background: '#FEF0C7', color: '#93370D' }}>Нет интернета. Смотреть можно, но правки не сохранятся, пока связь не вернётся.</div></div>}
       {error && <div className="banner"><div style={{ background: '#FEE4E2', color: '#912018' }}>{error}</div></div>}
       {!SHARED && pathname === '/' && (
         <div className="banner demo"><div style={{ background: 'var(--card)', border: '1px solid var(--line)', color: 'var(--sub)' }}>
@@ -74,6 +82,11 @@ export default function App() {
         <Route path="/audiences/compare" element={<Compare />} />
         <Route path="/audiences/:id" element={<Profile />} />
         <Route path="/content/matrix" element={<Matrix />} />
+        <Route path="/audiences" element={<Navigate to="/audiences/map" replace />} />
+        <Route path="/content" element={<Navigate to="/content/matrix" replace />} />
+        <Route path="/content/plan" element={<Plan />} />
+        <Route path="/content/brief" element={<Brief />} />
+        <Route path="/content/tests" element={<Tests />} />
         <Route path="/content/hooks" element={<Hooks />} />
         <Route path="/content/creatives" element={<Creatives />} />
         <Route path="/competitors" element={<Competitors />} />
@@ -82,7 +95,7 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Shell>
-      {toast && <div className="toast" role="status">{toast}</div>}
+      {toast && <div className="toast" role="status"><span>{toast.msg}</span>{toast.action && <button onClick={() => { hideToast(); toast.action.run(); }}>{toast.action.label}</button>}</div>}
     </Gate>
   );
 }

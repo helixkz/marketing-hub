@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { SHARED, callFunction, useData } from '../store';
-import { EditModal, Empty } from '../ui';
+import { Ico, EditModal, Empty } from '../ui';
+import { safeUrl } from '../tasklib';
 
 // Лента акций, которую раз в месяц собирает функция update-promos (см. README)
 export default function PromoFeed({ only, title = 'Акции на сайтах', compact }) {
@@ -20,7 +21,7 @@ export default function PromoFeed({ only, title = 'Акции на сайтах'
   return (
     <section className="card pad">
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-        <h2 style={{ fontSize: 20, fontWeight: 800 }}>{title}</h2>
+        <h2 style={{ fontSize: 20, fontWeight: 700 }}>{title}</h2>
         <span className="small muted">{last ? 'обновлено ' + new Date(last).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' }) : 'ещё не обновлялось'} · автоматически раз в месяц</span>
         <span style={{ marginLeft: 'auto', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           {SHARED && <button className="btn ghost sm" disabled={busy} onClick={run}>{busy ? 'Собираю…' : '↻ Обновить сейчас'}</button>}
@@ -38,8 +39,8 @@ export default function PromoFeed({ only, title = 'Акции на сайтах'
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <b>{s.name}</b>
                 {added.size > 0 && <span className="pill" style={{ background: '#DCFAE6', color: '#05603A' }}>+{added.size} новых</span>}
-                <a href={s.url} target="_blank" rel="noreferrer" className="small muted" style={{ marginLeft: 'auto' }}>сайт ↗</a>
-                {isAdmin && !compact && <button className="x" style={{ width: 28, height: 28, fontSize: 13 }} aria-label={'Изменить источник ' + s.name} onClick={() => setSrc(s)}>✎</button>}
+                <a href={safeUrl(s.url)} target="_blank" rel="noreferrer" className="small muted" style={{ marginLeft: 'auto' }}>сайт ↗</a>
+                {isAdmin && !compact && <button className="x" style={{ width: 28, height: 28, fontSize: 13 }} aria-label={'Изменить источник ' + s.name} onClick={() => setSrc(s)}><Ico n="edit" size={16} /></button>}
               </div>
               {f.error && <div className="small" style={{ color: '#B42318' }}>{f.error}</div>}
               {items.length ? (
@@ -56,7 +57,7 @@ export default function PromoFeed({ only, title = 'Акции на сайтах'
       </div>
       {!compact && <p className="note" style={{ marginTop: 10 }}>Робот собирает со страниц строки про акции, скидки и цены. Это сырые данные: проверьте их, прежде чем переносить в офферы или разбор конкурентов.</p>}
       {src && <EditModal title={src.id ? 'Источник: ' + src.name : 'Новый источник'} value={src} onClose={() => setSrc(null)}
-        onSave={v => save('sources', v)} onDelete={src.id ? () => remove('sources', src.id) : null} schema={[{ key: 'name', label: 'Название', req: true }, { key: 'url', label: 'Страница с акциями', req: true, ph: 'https://…' }, { key: 'comp', label: 'Конкурент', type: 'select', options: ['', ...data.competitors.map(c => c.id)], hint: 'Пусто — это акции Helix' }]} />}
+        onSave={(v, base) => save('sources', { ...v, url: safeUrl(v.url) }, { base: v.id ? base : undefined })} onDelete={src.id ? () => remove('sources', src.id) : null} schema={[{ key: 'name', label: 'Название', req: true }, { key: 'url', label: 'Страница с акциями', req: true, ph: 'https://…' }, { key: 'comp', label: 'Конкурент', type: 'select', options: [['', 'Helix (это мы)'], ...data.competitors.map(c => [c.id, c.name])] }]} />}
     </section>
   );
 }
