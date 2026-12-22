@@ -1,6 +1,6 @@
 // Сервис-воркер хаба: даёт установку как приложение и быстрый старт.
 // Данные (база Supabase) никогда не кэшируются — только оболочка сайта и картинки.
-const VER = 'hub-v4';
+const VER = 'hub-v5';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './img/pwa/icon-192.png'];
 
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).catch(() => {})); self.skipWaiting(); });
